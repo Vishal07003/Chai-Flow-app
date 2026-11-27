@@ -74,17 +74,33 @@ export interface LocationPingPayload {
   recorded_at?: string;
 }
 
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
 export const deliveryService = {
   /**
    * Fetch deliveries list (filtered by driver if delivery partner, or all if owner)
+   * Supports optional pagination (page, page_size)
    */
-  async getDeliveries(params?: { driver?: number; status?: string; order?: number | string }): Promise<BackendDelivery[]> {
+  async getDeliveries(params?: {
+    driver?: number;
+    status?: string;
+    order?: number | string;
+    page?: number;
+    page_size?: number;
+  }): Promise<BackendDelivery[] | PaginatedResponse<BackendDelivery>> {
     const query = new URLSearchParams();
     if (params?.driver) query.append('driver', String(params.driver));
     if (params?.status) query.append('status', params.status);
     if (params?.order) query.append('order', String(params.order));
+    if (params?.page) query.append('page', String(params.page));
+    if (params?.page_size) query.append('page_size', String(params.page_size));
     const qs = query.toString();
-    return apiClient.get<BackendDelivery[]>(`/deliveries/${qs ? `?${qs}` : ''}`);
+    return apiClient.get<BackendDelivery[] | PaginatedResponse<BackendDelivery>>(`/deliveries/${qs ? `?${qs}` : ''}`);
   },
 
   /**

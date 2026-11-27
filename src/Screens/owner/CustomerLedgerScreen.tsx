@@ -144,6 +144,7 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
   } | null>(null);
 
   // Export State
+  const [exportModalVisible, setExportModalVisible] = useState(false);
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
 
   // Keyboard and BackHandler management for customer switcher modal
@@ -438,25 +439,39 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
       AppToast.warning('Select Customer', 'Please select a customer first.');
       return;
     }
-    const targetInvoice = periodInvoices[0] || monthlyRecords[0];
-    if (!targetInvoice?.invoice_id) {
-      Alert.alert(
-        'Multi-Month Ledger Export Gap',
-        'A dedicated complete all-time multi-month customer ledger PDF endpoint is not yet implemented on the backend. You can export individual monthly invoices from the invoice list below.',
-        [{ text: 'Understood' }]
-      );
-      return;
-    }
 
     try {
       setExporting('pdf');
-      await pdfService.openInvoicePdf(
-        targetInvoice.invoice_id,
-        targetInvoice.invoice_number
+      const startStr = currentPeriodInfo.startDate.toISOString().slice(0, 10);
+      const endStr = currentPeriodInfo.endDate.toISOString().slice(0, 10);
+      const res = await pdfService.downloadCustomerLedgerPdf(
+        selectedCustomerId,
+        selectedCustomer?.name || `Customer_${selectedCustomerId}`,
+        startStr,
+        endStr
       );
-      AppToast.success('PDF Ready', `Opened ${targetInvoice.invoice_number} PDF.`);
+
+      setExportModalVisible(false);
+      AppToast.success('PDF Exported ✅', `Saved ${res.filename} to Downloads.`);
+
+      // Prompt to share or view
+      Alert.alert(
+        'Ledger PDF Ready',
+        `Customer ledger PDF saved successfully to Downloads:\n${res.filename}`,
+        [
+          { text: 'Close', style: 'cancel' },
+          {
+            text: 'Share',
+            onPress: () => {
+              pdfService.shareAnyFile(res.filePath, `Ledger ${res.filename}`).catch(err => {
+                AppToast.error('Share Failed', err.message || 'Could not open share sheet.');
+              });
+            },
+          },
+        ]
+      );
     } catch (err: any) {
-      AppToast.error('PDF Failed', err?.message || 'Could not export invoice PDF.');
+      AppToast.error('PDF Export Failed', err?.message || 'Could not export customer ledger PDF.');
     } finally {
       setExporting(null);
     }
@@ -467,25 +482,39 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
       AppToast.warning('Select Customer', 'Please select a customer first.');
       return;
     }
-    const targetInvoice = periodInvoices[0] || monthlyRecords[0];
-    if (!targetInvoice?.invoice_id) {
-      Alert.alert(
-        'Multi-Month Ledger Export Gap',
-        'A dedicated complete all-time multi-month customer ledger Excel endpoint is not yet implemented on the backend. You can export individual monthly invoice Excel workbooks below.',
-        [{ text: 'Understood' }]
-      );
-      return;
-    }
 
     try {
       setExporting('excel');
-      await pdfService.downloadInvoiceExcel(
-        targetInvoice.invoice_id,
-        targetInvoice.invoice_number
+      const startStr = currentPeriodInfo.startDate.toISOString().slice(0, 10);
+      const endStr = currentPeriodInfo.endDate.toISOString().slice(0, 10);
+      const res = await pdfService.downloadCustomerLedgerExcel(
+        selectedCustomerId,
+        selectedCustomer?.name || `Customer_${selectedCustomerId}`,
+        startStr,
+        endStr
       );
-      AppToast.success('Excel Saved', `Downloaded ${targetInvoice.invoice_number} Excel file.`);
+
+      setExportModalVisible(false);
+      AppToast.success('Excel Exported ✅', `Saved ${res.filename} to Downloads.`);
+
+      // Prompt to share
+      Alert.alert(
+        'Ledger Excel Ready',
+        `Customer ledger Excel saved successfully to Downloads:\n${res.filename}`,
+        [
+          { text: 'Close', style: 'cancel' },
+          {
+            text: 'Share',
+            onPress: () => {
+              pdfService.shareAnyFile(res.filePath, `Ledger ${res.filename}`).catch(err => {
+                AppToast.error('Share Failed', err.message || 'Could not open share sheet.');
+              });
+            },
+          },
+        ]
+      );
     } catch (err: any) {
-      AppToast.error('Excel Failed', err?.message || 'Could not export invoice Excel.');
+      AppToast.error('Excel Export Failed', err?.message || 'Could not export customer ledger Excel.');
     } finally {
       setExporting(null);
     }
@@ -663,7 +692,7 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
               </View>
             </View>
 
-            {/* Actions Bar: Record Payment, PDF, Excel */}
+            {/* Actions Bar: Record Payment, Export Ledger */}
             <View style={styles.actionButtonsRow}>
               <TouchableOpacity
                 style={styles.recordPaymentPrimaryBtn}
@@ -682,35 +711,19 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.exportBtn}
-                onPress={handleExportPdf}
+                style={[styles.exportBtn, { flex: 1 }]}
+                onPress={() => {
+                  if (!selectedCustomerId) {
+                    AppToast.warning('Select Customer', 'Please select a customer first.');
+                    return;
+                  }
+                  setExportModalVisible(true);
+                }}
                 disabled={exporting !== null}
                 activeOpacity={0.7}
               >
-                {exporting === 'pdf' ? (
-                  <ActivityIndicator size="small" color="#8C331A" />
-                ) : (
-                  <>
-                    <Ionicons name="document-text-outline" size={15} color="#8C331A" style={{ marginRight: 4 }} />
-                    <Text style={styles.exportBtnText}>PDF</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.exportBtn}
-                onPress={handleExportExcel}
-                disabled={exporting !== null}
-                activeOpacity={0.7}
-              >
-                {exporting === 'excel' ? (
-                  <ActivityIndicator size="small" color="#059669" />
-                ) : (
-                  <>
-                    <Ionicons name="grid-outline" size={15} color="#059669" style={{ marginRight: 4 }} />
-                    <Text style={[styles.exportBtnText, { color: '#059669' }]}>Excel</Text>
-                  </>
-                )}
+                <Ionicons name="share-outline" size={15} color="#8C331A" style={{ marginRight: 5 }} />
+                <Text style={styles.exportBtnText}>Export Ledger</Text>
               </TouchableOpacity>
             </View>
 
@@ -1111,6 +1124,94 @@ export default function CustomerLedgerScreen({ route, navigation }: CustomerLedg
         onClose={() => setCycleDayModalVisible(false)}
         onSave={handleSaveBillingCycleDay}
       />
+
+      {/* Export Ledger Modal */}
+      <Modal
+        visible={exportModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => !exporting && setExportModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => !exporting && setExportModalVisible(false)}
+        >
+          <View style={styles.exportModalContent} onStartShouldSetResponder={() => true}>
+            <View style={styles.exportModalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="document-text" size={20} color="#8C331A" style={{ marginRight: 8 }} />
+                <Text style={styles.exportModalTitle}>Export Ledger</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => !exporting && setExportModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                disabled={exporting !== null}
+              >
+                <Ionicons name="close" size={20} color="#718096" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.exportModalDesc}>
+              Export {selectedCustomer?.name || 'Customer'}'s ledger statement for{' '}
+              <Text style={{ fontWeight: '700', color: '#253247' }}>{currentPeriodInfo.label}</Text>.
+            </Text>
+
+            <View style={styles.exportOptionsGroup}>
+              {/* Option 1: PDF */}
+              <TouchableOpacity
+                style={[styles.exportOptionCard, exporting === 'pdf' && styles.exportOptionCardActive]}
+                onPress={handleExportPdf}
+                disabled={exporting !== null}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.exportOptionIconBox, { backgroundColor: '#FDF2EC' }]}>
+                  <Ionicons name="document-text" size={22} color="#8C331A" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.exportOptionTitle}>PDF Statement</Text>
+                  <Text style={styles.exportOptionSub}>Printable A4 report with breakdown & summary</Text>
+                </View>
+                {exporting === 'pdf' ? (
+                  <ActivityIndicator size="small" color="#8C331A" />
+                ) : (
+                  <Ionicons name="download-outline" size={18} color="#8C331A" />
+                )}
+              </TouchableOpacity>
+
+              {/* Option 2: Excel */}
+              <TouchableOpacity
+                style={[styles.exportOptionCard, exporting === 'excel' && styles.exportOptionCardActive]}
+                onPress={handleExportExcel}
+                disabled={exporting !== null}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.exportOptionIconBox, { backgroundColor: '#ECFDF5' }]}>
+                  <Ionicons name="grid" size={22} color="#059669" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.exportOptionTitle}>Excel Spreadsheet</Text>
+                  <Text style={styles.exportOptionSub}>Formatted .xlsx workbook with invoices & payments</Text>
+                </View>
+                {exporting === 'excel' ? (
+                  <ActivityIndicator size="small" color="#059669" />
+                ) : (
+                  <Ionicons name="download-outline" size={18} color="#059669" />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.exportCancelBtn}
+              onPress={() => setExportModalVisible(false)}
+              disabled={exporting !== null}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.exportCancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1696,5 +1797,81 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#DC2626',
     marginLeft: 3,
+  },
+  // Export Modal Styles
+  exportModalContent: {
+    width: '90%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E8EDF2',
+    ...shadows.lg,
+  },
+  exportModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  exportModalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    fontFamily: fontFamilies.bold,
+    color: '#253247',
+  },
+  exportModalDesc: {
+    fontSize: 13,
+    color: '#718096',
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  exportOptionsGroup: {
+    gap: 10,
+    marginBottom: 16,
+  },
+  exportOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FAF8F5',
+    borderWidth: 1.5,
+    borderColor: '#EFEAE4',
+    borderRadius: 14,
+    padding: 12,
+  },
+  exportOptionCardActive: {
+    borderColor: '#8C331A',
+    backgroundColor: '#FFFBF9',
+  },
+  exportOptionIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  exportOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: fontFamilies.bold,
+    color: '#253247',
+  },
+  exportOptionSub: {
+    fontSize: 11,
+    color: '#718096',
+    marginTop: 2,
+  },
+  exportCancelBtn: {
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportCancelBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#4B5563',
   },
 });

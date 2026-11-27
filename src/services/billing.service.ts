@@ -5,6 +5,7 @@ export interface BillingCustomer {
   name: string;
   phone: string;
   address?: string;
+  billing_cycle_day?: number;
   created_at: string;
   total_bills: number;
   total_billed_amount: string;
@@ -22,11 +23,31 @@ export interface BackendInvoiceItem {
 
 export interface BackendPayment {
   id: number;
-  invoice: number;
+  customer?: number | null;
+  customer_name?: string;
+  invoice?: number | null;
+  invoice_number?: string;
   amount: string;
-  method: 'cash' | 'online';
+  method?: string;
   received_at: string;
+  reference_number?: string;
   notes?: string;
+  is_reversed?: boolean;
+  reversal_reason?: string;
+  reversed_at?: string | null;
+  reversed_by?: number | null;
+  reversed_by_username?: string;
+  allocations?: Array<{
+    id: number;
+    payment: number;
+    invoice: number;
+    invoice_number?: string;
+    allocated_amount: string;
+    allocated_at: string;
+    notes?: string;
+    is_reversed?: boolean;
+    reversed_at?: string | null;
+  }>;
 }
 
 export interface InvoiceAuditLogEntry {
@@ -96,6 +117,17 @@ export interface BackendInvoice {
   created_at: string;
   items: BackendInvoiceItem[];
   payments: BackendPayment[];
+  allocations?: Array<{
+    id: number;
+    payment: number;
+    invoice: number;
+    invoice_number: string;
+    allocated_amount: string;
+    allocated_at: string;
+    notes?: string;
+    is_reversed?: boolean;
+    reversed_at?: string | null;
+  }>;
   audit_logs?: InvoiceAuditLogEntry[];
   total_paid: string;
   pending_amount: string;
@@ -179,11 +211,50 @@ export const billingService = {
   },
 
   /**
+   * Get comprehensive customer-wise monthly records, past unpaid invoices, and payment history
+   */
+  async getCustomerMonthlyLedger(customerId: number | string): Promise<{
+    customer: { id: number; name: string; phone: string };
+    total_outstanding: string;
+    monthly_records: Array<{
+      invoice_id: number;
+      invoice_number: string;
+      billing_type: 'daily' | 'monthly';
+      billing_month: string;
+      total_bill: string;
+      amount_received: string;
+      remaining_balance: string;
+      status: string;
+      created_at: string | null;
+      allocations: Array<{
+        allocation_id: number;
+        payment_id: number;
+        allocated_amount: string;
+        payment_method: string;
+        allocated_at: string;
+        notes?: string;
+      }>;
+    }>;
+    payment_history: Array<{
+      payment_id: number;
+      amount: string;
+      method: string;
+      received_at: string;
+      total_allocated: string;
+      unallocated_amount: string;
+      reference_number: string;
+      notes: string;
+    }>;
+  }> {
+    return apiClient.get(`/billing/customers/${customerId}/monthly-ledger/`);
+  },
+
+  /**
    * Update customer profile
    */
   async updateCustomer(
     customerId: number | string,
-    data: { name?: string; phone?: string; address?: string },
+    data: { name?: string; phone?: string; address?: string; billing_cycle_day?: number },
   ): Promise<BillingCustomer> {
     return apiClient.patch<BillingCustomer>(`/billing/customers/${customerId}/`, data);
   },
@@ -203,6 +274,16 @@ export const billingService = {
     invoices_settled: any[];
   }> {
     return apiClient.post(`/billing/customers/${customerId}/collect-payment/`, data);
+  },
+
+  /**
+   * Reverse an existing payment safely with mandatory reason
+   */
+  async reversePayment(
+    paymentId: number | string,
+    reason: string,
+  ): Promise<BackendPayment> {
+    return apiClient.post<BackendPayment>(`/billing/payments/${paymentId}/reverse/`, { reason });
   },
 
   /**

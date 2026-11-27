@@ -91,6 +91,7 @@ export const customerService = {
       await apiClient.patch(`/customers/${id}/`, {
         name: updates.name,
         address: updates.address,
+        billing_cycle_day: updates.billing_cycle_day,
       });
     } catch (e) {
       console.log('Update customer error:', e);

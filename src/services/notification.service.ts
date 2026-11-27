@@ -150,7 +150,29 @@ class NotificationService {
         screen: 'OrderDetails',
         params: {
           deliveryId: data.delivery_id,
+          orderId: data.order_id,
           order: { id: data.order_id, delivery_id: data.delivery_id },
+        },
+      };
+    }
+    if (notifType === 'payment_received') {
+      return {
+        screen: 'Invoices',
+        params: { paymentId: data.payment_id },
+      };
+    }
+    if (notifType === 'invoice_generated') {
+      return {
+        screen: 'InvoiceDetail',
+        params: { invoiceId: data.invoice_id },
+      };
+    }
+    if (notifType === 'delivery_reassigned' || notifType === 'delivery_cancelled') {
+      return {
+        screen: 'Orders',
+        params: {
+          orderId: data.order_id,
+          deliveryId: data.delivery_id,
         },
       };
     }
@@ -264,6 +286,40 @@ class NotificationService {
 
   // Compatibility methods for AppContext notification state management
   async getNotifications(initialData?: any[]): Promise<any[]> {
+    try {
+      const logs = await apiClient.get<any[]>('/notifications/history/');
+      if (Array.isArray(logs)) {
+        return logs.map((item: any) => {
+          let timeDisplay = 'Just now';
+          if (item.created_at) {
+            try {
+              const diffMs = Date.now() - new Date(item.created_at).getTime();
+              const diffMins = Math.floor(diffMs / 60000);
+              if (diffMins < 1) timeDisplay = 'Just now';
+              else if (diffMins < 60) timeDisplay = `${diffMins}m ago`;
+              else {
+                const diffHours = Math.floor(diffMins / 60);
+                if (diffHours < 24) timeDisplay = `${diffHours}h ago`;
+                else timeDisplay = new Date(item.created_at).toLocaleDateString();
+              }
+            } catch {
+              timeDisplay = 'Recently';
+            }
+          }
+          return {
+            id: String(item.id),
+            title: item.title,
+            message: item.body,
+            time: timeDisplay,
+            type: item.data_payload?.type || (item.target_role === 'delivery' ? 'order' : 'system'),
+            isRead: Boolean(item.is_read),
+            data: item.data_payload || {},
+          };
+        });
+      }
+    } catch (e) {
+      console.log('[NotificationService] Fetching history fallback:', e);
+    }
     return apiClient.get<any[]>('/notifications', initialData || []);
   }
 
@@ -271,6 +327,7 @@ class NotificationService {
     title: string;
     message: string;
     type: string;
+    data?: any;
   }): Promise<any> {
     const newNotif = {
       ...item,
@@ -282,7 +339,21 @@ class NotificationService {
   }
 
   async markAllAsRead(): Promise<{ success: boolean }> {
-    return apiClient.put('/notifications/mark-read', {}, { success: true });
+    try {
+      await apiClient.post('/notifications/history/mark_all_read/', {});
+    } catch {
+      await apiClient.put('/notifications/mark-read', {}, { success: true }).catch(() => ({}));
+    }
+    return { success: true };
+  }
+
+  async markAsRead(id: string): Promise<{ success: boolean }> {
+    if (/^\d+$/.test(id)) {
+      try {
+        await apiClient.post(`/notifications/history/${id}/mark_read/`, {});
+      } catch {}
+    }
+    return { success: true };
   }
 
   async deleteNotification(id: string): Promise<{ success: boolean }> {
@@ -301,7 +372,13 @@ class NotificationService {
   }
 
   async clearAll(): Promise<{ success: boolean }> {
-    return apiClient.delete('/notifications', { success: true });
+    try {
+      await apiClient.post('/notifications/history/clear-all/', {});
+    } catch {
+      // Fallback to compatibility endpoint
+      await apiClient.delete('/notifications', { success: true }).catch(() => ({}));
+    }
+    return { success: true };
   }
 }
 

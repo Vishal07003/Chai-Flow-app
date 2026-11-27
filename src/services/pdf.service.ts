@@ -92,6 +92,136 @@ export const pdfService = {
   },
 
   /**
+   * Downloads Customer Ledger PDF
+   */
+  async downloadCustomerLedgerPdf(
+    customerId: number | string,
+    customerName: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<InvoicePdfDownloadResult> {
+    const token = await apiClient.getAccessToken();
+    const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `ChaiFlow_Ledger_${cleanName}.pdf`;
+
+    const targetDir = RNFS.DocumentDirectoryPath;
+    const filePath = `${targetDir}/${filename}`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/pdf',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let downloadUrl = `${API_BASE_URL}/billing/customers/${customerId}/ledger-pdf/`;
+    if (startDate && endDate) {
+      downloadUrl += `?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+    }
+
+    const downloadResult = await RNFS.downloadFile({
+      fromUrl: downloadUrl,
+      toFile: filePath,
+      headers,
+    }).promise;
+
+    if (downloadResult.statusCode !== 200) {
+      if (await RNFS.exists(filePath)) {
+        await RNFS.unlink(filePath).catch(() => {});
+      }
+      throw new Error(`Failed to download customer ledger PDF (Status ${downloadResult.statusCode})`);
+    }
+
+    const stat = await RNFS.stat(filePath);
+    if (stat.size <= 0) {
+      await RNFS.unlink(filePath).catch(() => {});
+      throw new Error('Downloaded customer ledger PDF is empty (0 bytes).');
+    }
+
+    let publicPath = filePath;
+    if (Platform.OS === 'android' && NativePdfModule?.saveToPublicDownloads) {
+      try {
+        publicPath = await NativePdfModule.saveToPublicDownloads(filePath, filename);
+      } catch (err) {
+        console.warn('[PDF Download] MediaStore save warning:', err);
+      }
+    }
+
+    return { filePath, filename, publicPath, size: stat.size };
+  },
+
+  /**
+   * Downloads Customer Ledger Excel (.xlsx)
+   */
+  async downloadCustomerLedgerExcel(
+    customerId: number | string,
+    customerName: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<{ filePath: string; filename: string; publicPath?: string }> {
+    const token = await apiClient.getAccessToken();
+    const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `ChaiFlow_Ledger_${cleanName}.xlsx`;
+
+    const targetDir = RNFS.DocumentDirectoryPath;
+    const filePath = `${targetDir}/${filename}`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let downloadUrl = `${API_BASE_URL}/billing/customers/${customerId}/ledger-excel/`;
+    if (startDate && endDate) {
+      downloadUrl += `?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+    }
+
+    const downloadResult = await RNFS.downloadFile({
+      fromUrl: downloadUrl,
+      toFile: filePath,
+      headers,
+    }).promise;
+
+    if (downloadResult.statusCode !== 200) {
+      if (await RNFS.exists(filePath)) {
+        await RNFS.unlink(filePath).catch(() => {});
+      }
+      throw new Error(`Failed to download customer ledger Excel (Status ${downloadResult.statusCode})`);
+    }
+
+    const stat = await RNFS.stat(filePath);
+    if (stat.size <= 0) {
+      await RNFS.unlink(filePath).catch(() => {});
+      throw new Error('Downloaded customer ledger Excel is empty (0 bytes).');
+    }
+
+    let publicPath = filePath;
+    if (Platform.OS === 'android' && NativePdfModule?.saveToPublicDownloads) {
+      try {
+        publicPath = await NativePdfModule.saveToPublicDownloads(filePath, filename);
+      } catch (err) {
+        console.warn('[Excel Download] MediaStore save warning:', err);
+      }
+    }
+
+    return { filePath, filename, publicPath };
+  },
+
+  /**
+   * Shares file natively across WhatsApp / installed apps
+   */
+  async shareAnyFile(filePath: string, title: string = 'Share Statement'): Promise<boolean> {
+    if (Platform.OS === 'android' && NativePdfModule?.shareFile) {
+      return await NativePdfModule.shareFile(filePath, title, '');
+    } else if (Platform.OS === 'android' && NativePdfModule?.sharePdf) {
+      return await NativePdfModule.sharePdf(filePath, title);
+    }
+    throw new Error('Native file sharing is not available on this platform.');
+  },
+
+  /**
    * Directly opens the invoice PDF in the device's default PDF viewer (e.g. Google Drive PDF, Adobe).
    */
   async openInvoicePdf(
@@ -294,6 +424,136 @@ export const pdfService = {
     }
 
     return { filePath, filename, publicPath };
+  },
+
+  /**
+   * Downloads Customer Ledger PDF
+   */
+  async downloadCustomerLedgerPdf(
+    customerId: number | string,
+    customerName: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<InvoicePdfDownloadResult> {
+    const token = await apiClient.getAccessToken();
+    const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `ChaiFlow_Ledger_${cleanName}.pdf`;
+
+    const targetDir = RNFS.DocumentDirectoryPath;
+    const filePath = `${targetDir}/${filename}`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/pdf',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let downloadUrl = `${API_BASE_URL}/billing/customers/${customerId}/ledger-pdf/`;
+    if (startDate && endDate) {
+      downloadUrl += `?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+    }
+
+    const downloadResult = await RNFS.downloadFile({
+      fromUrl: downloadUrl,
+      toFile: filePath,
+      headers,
+    }).promise;
+
+    if (downloadResult.statusCode !== 200) {
+      if (await RNFS.exists(filePath)) {
+        await RNFS.unlink(filePath).catch(() => {});
+      }
+      throw new Error(`Failed to download customer ledger PDF (Status ${downloadResult.statusCode})`);
+    }
+
+    const stat = await RNFS.stat(filePath);
+    if (stat.size <= 0) {
+      await RNFS.unlink(filePath).catch(() => {});
+      throw new Error('Downloaded customer ledger PDF is empty (0 bytes).');
+    }
+
+    let publicPath = filePath;
+    if (Platform.OS === 'android' && NativePdfModule?.saveToPublicDownloads) {
+      try {
+        publicPath = await NativePdfModule.saveToPublicDownloads(filePath, filename);
+      } catch (err) {
+        console.warn('[PDF Download] MediaStore save warning:', err);
+      }
+    }
+
+    return { filePath, filename, publicPath, size: stat.size };
+  },
+
+  /**
+   * Downloads Customer Ledger Excel (.xlsx)
+   */
+  async downloadCustomerLedgerExcel(
+    customerId: number | string,
+    customerName: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<{ filePath: string; filename: string; publicPath?: string }> {
+    const token = await apiClient.getAccessToken();
+    const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `ChaiFlow_Ledger_${cleanName}.xlsx`;
+
+    const targetDir = RNFS.DocumentDirectoryPath;
+    const filePath = `${targetDir}/${filename}`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    let downloadUrl = `${API_BASE_URL}/billing/customers/${customerId}/ledger-excel/`;
+    if (startDate && endDate) {
+      downloadUrl += `?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+    }
+
+    const downloadResult = await RNFS.downloadFile({
+      fromUrl: downloadUrl,
+      toFile: filePath,
+      headers,
+    }).promise;
+
+    if (downloadResult.statusCode !== 200) {
+      if (await RNFS.exists(filePath)) {
+        await RNFS.unlink(filePath).catch(() => {});
+      }
+      throw new Error(`Failed to download customer ledger Excel (Status ${downloadResult.statusCode})`);
+    }
+
+    const stat = await RNFS.stat(filePath);
+    if (stat.size <= 0) {
+      await RNFS.unlink(filePath).catch(() => {});
+      throw new Error('Downloaded customer ledger Excel is empty (0 bytes).');
+    }
+
+    let publicPath = filePath;
+    if (Platform.OS === 'android' && NativePdfModule?.saveToPublicDownloads) {
+      try {
+        publicPath = await NativePdfModule.saveToPublicDownloads(filePath, filename);
+      } catch (err) {
+        console.warn('[Excel Download] MediaStore save warning:', err);
+      }
+    }
+
+    return { filePath, filename, publicPath };
+  },
+
+  /**
+   * Shares file natively across WhatsApp / installed apps
+   */
+  async shareAnyFile(filePath: string, title: string = 'Share Statement'): Promise<boolean> {
+    if (Platform.OS === 'android' && NativePdfModule?.shareFile) {
+      return await NativePdfModule.shareFile(filePath, title, '');
+    } else if (Platform.OS === 'android' && NativePdfModule?.sharePdf) {
+      return await NativePdfModule.sharePdf(filePath, title);
+    }
+    throw new Error('Native file sharing is not available on this platform.');
   },
 };
 
