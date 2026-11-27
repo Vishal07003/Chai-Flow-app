@@ -5,6 +5,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -12,90 +13,127 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Header } from '../../components/common';
 import { useApp } from '../../context/AppContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { colors, fontFamilies } from '../../theme';
 
-interface ToolItem {
+interface NavTile {
   id: string;
-  title: string;
-  subtitle: string;
+  label: string;
   icon: string;
-  onPress: () => void;
-}
-
-interface ToolSection {
-  title: string;
-  items: ToolItem[];
+  badge?: string;
+  route?: string;
+  params?: any;
+  onPress?: () => void;
 }
 
 export default function MoreScreen() {
   const navigation = useNavigation<any>();
   const { logout } = useApp();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const { width } = useWindowDimensions();
 
-  const sections: ToolSection[] = [
+  // Exactly 3 navigation tiles per row
+  const HORIZONTAL_PADDING = 16;
+  const GRID_GAP = 10;
+  const numColumns = 3;
+  const tileWidth = Math.floor(
+    (width - HORIZONTAL_PADDING * 2 - GRID_GAP * (numColumns - 1)) / numColumns
+  );
+
+  // Verified existing routes in OwnerNavigator & BottomTabs
+  const tiles: NavTile[] = [
     {
-      title: 'CATALOG',
-      items: [
-        {
-          id: 'products',
-          title: 'Products',
-          subtitle: 'Manage items, pricing & stock',
-          icon: 'cube-outline',
-          onPress: () => navigation.navigate('Products'),
-        },
-      ],
+      id: 'customers',
+      label: 'Customers',
+      icon: 'people-outline',
+      route: 'Customers',
     },
     {
-      title: 'BILLING',
-      items: [
-        {
-          id: 'invoices',
-          title: 'Invoices',
-          subtitle: 'All daily invoices, receipts & A4 downloads',
-          icon: 'receipt-outline',
-          onPress: () => navigation.navigate('Invoices'),
-        },
-        {
-          id: 'pending-payments',
-          title: 'Pending Payments',
-          subtitle: 'Track unpaid invoices & collect due',
-          icon: 'time-outline',
-          onPress: () => navigation.navigate('PendingPayments'),
-        },
-      ],
+      id: 'customer-ledger',
+      label: 'Customer Ledger',
+      icon: 'book-outline',
+      route: 'CustomerLedger',
     },
     {
-      title: 'FLEET',
-      items: [
-        {
-          id: 'delivery-partners',
-          title: 'Delivery Partners',
-          subtitle: 'Fleet status, register & assignments',
-          icon: 'bicycle-outline',
-          onPress: () => navigation.navigate('Delivery'),
-        },
-      ],
+      id: 'orders',
+      label: 'Orders',
+      icon: 'receipt-outline',
+      route: 'Orders',
     },
     {
-      title: 'ACCOUNT',
-      items: [
-        {
-          id: 'profile',
-          title: 'Store Profile',
-          subtitle: 'Store details & identity',
-          icon: 'person-outline',
-          onPress: () => navigation.navigate('Profile'),
-        },
-        {
-          id: 'settings',
-          title: 'Settings',
-          subtitle: 'App preferences & configurations',
-          icon: 'settings-outline',
-          onPress: () => navigation.navigate('Settings'),
-        },
-      ],
+      id: 'daily-bills',
+      label: 'Daily Billing',
+      icon: 'newspaper-outline',
+      route: 'DailyBills',
+    },
+    {
+      id: 'quick-billing',
+      label: 'Quick Billing',
+      icon: 'flash-outline',
+      route: 'QuickBilling',
+    },
+    {
+      id: 'daily-schedule',
+      label: 'Schedules',
+      icon: 'calendar-outline',
+      route: 'DailySchedule',
+    },
+    {
+      id: 'invoices',
+      label: 'Invoices',
+      icon: 'document-text-outline',
+      route: 'Invoices',
+    },
+    {
+      id: 'payments',
+      label: 'Payments',
+      icon: 'cash-outline',
+      route: 'PendingPayments',
+    },
+    {
+      id: 'products',
+      label: 'Products',
+      icon: 'cube-outline',
+      route: 'Products',
+    },
+    {
+      id: 'delivery',
+      label: 'Partners',
+      icon: 'bicycle-outline',
+      route: 'Delivery',
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: 'bar-chart-outline',
+      route: 'Reports',
+    },
+    {
+      id: 'notifications',
+      label: 'Alerts',
+      icon: 'notifications-outline',
+      route: 'Notifications',
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: 'settings-outline',
+      route: 'Settings',
+    },
+    {
+      id: 'profile',
+      label: 'Store Profile',
+      icon: 'storefront-outline',
+      route: 'Profile',
     },
   ];
+
+  const handleTilePress = (tile: NavTile) => {
+    if (tile.onPress) {
+      tile.onPress();
+    } else if (tile.route) {
+      navigation.navigate(tile.route, tile.params);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -106,39 +144,32 @@ export default function MoreScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {sections.map(section => (
-          <View key={section.title} style={styles.sectionContainer}>
-            <Text style={styles.sectionHeaderTitle}>{section.title}</Text>
-            <View style={styles.sectionCardGroup}>
-              {section.items.map((item, index) => {
-                const isLast = index === section.items.length - 1;
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    activeOpacity={0.7}
-                    style={[styles.rowItem, isLast && styles.rowItemLast]}
-                    onPress={item.onPress}
-                  >
-                    <View style={styles.iconCircle}>
-                      <Ionicons name={item.icon} size={20} color="#8C331A" />
-                    </View>
-                    <View style={styles.itemTextContainer}>
-                      <Text style={styles.itemTitle}>{item.title}</Text>
-                      <Text style={styles.itemSubtitle}>{item.subtitle}</Text>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color="#A09489"
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        ))}
+        {/* Section title */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>OWNER SHORTCUTS</Text>
+          <Text style={styles.sectionSubtitle}>Quick access to all operations</Text>
+        </View>
 
-        {/* Separated Logout Action at Bottom */}
+        {/* 3-Column Grid */}
+        <View style={styles.gridContainer}>
+          {tiles.map(tile => (
+            <TouchableOpacity
+              key={tile.id}
+              activeOpacity={0.7}
+              style={[styles.tileCard, { width: tileWidth }]}
+              onPress={() => handleTilePress(tile)}
+            >
+              <View style={styles.tileIconContainer}>
+                <Ionicons name={tile.icon} size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.tileLabel} numberOfLines={2}>
+                {tile.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Bottom Logout Button */}
         <View style={styles.logoutSection}>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -146,13 +177,13 @@ export default function MoreScreen() {
             onPress={() => setShowLogoutConfirm(true)}
           >
             <View style={styles.logoutIconCircle}>
-              <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+              <Ionicons name="log-out-outline" size={18} color="#DC2626" />
             </View>
             <View style={styles.logoutTextContainer}>
               <Text style={styles.logoutTitle}>Logout</Text>
-              <Text style={styles.logoutSubtitle}>Sign out from your owner account</Text>
+              <Text style={styles.logoutSubtitle}>Sign out of owner account</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#DC2626" />
+            <Ionicons name="chevron-forward" size={16} color="#DC2626" />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -183,104 +214,103 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
+    paddingTop: 14,
+    paddingBottom: 40,
   },
-  sectionContainer: {
-    marginBottom: 20,
+  sectionHeader: {
+    marginBottom: 14,
   },
-  sectionHeaderTitle: {
-    fontSize: 11,
+  sectionTitle: {
+    fontSize: 12,
     fontWeight: '800',
-    color: '#8A7E75',
+    fontFamily: fontFamilies.bold,
+    color: '#8C331A',
     letterSpacing: 0.8,
-    marginBottom: 8,
-    marginLeft: 4,
   },
-  sectionCardGroup: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#EFECE9',
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+  sectionSubtitle: {
+    fontSize: 12,
+    fontFamily: fontFamilies.regular,
+    color: '#6B5E55',
+    marginTop: 2,
   },
-  rowItem: {
+  gridContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F6F3EE',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  rowItemLast: {
-    borderBottomWidth: 0,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
+  tileCard: {
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    backgroundColor: '#FDEBE4',
-    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    marginRight: 14,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#EFEAE4',
+    minHeight: 96,
+    shadowColor: '#2A2421',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1.5,
   },
-  itemTextContainer: {
-    flex: 1,
+  tileIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FDEBE4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
   },
-  itemTitle: {
-    fontSize: 14,
+  tileLabel: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#1F1511',
-    marginBottom: 2,
-  },
-  itemSubtitle: {
-    fontSize: 11,
-    color: '#8A7E75',
+    fontFamily: fontFamilies.semiBold,
+    color: '#2A2421',
+    textAlign: 'center',
+    lineHeight: 15,
   },
   logoutSection: {
-    marginTop: 8,
-    marginBottom: 20,
+    marginTop: 24,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#FEE2E2',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    elevation: 2,
-    shadowColor: '#000',
+    borderColor: '#FECACA',
+    shadowColor: '#DC2626',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowRadius: 3,
+    elevation: 1,
   },
   logoutIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#FEF2F2',
-    justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    justifyContent: 'center',
+    marginRight: 12,
   },
   logoutTextContainer: {
     flex: 1,
   },
   logoutTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
+    fontFamily: fontFamilies.bold,
     color: '#DC2626',
-    marginBottom: 2,
   },
   logoutSubtitle: {
     fontSize: 11,
+    fontFamily: fontFamilies.regular,
     color: '#9CA3AF',
+    marginTop: 1,
   },
 });
