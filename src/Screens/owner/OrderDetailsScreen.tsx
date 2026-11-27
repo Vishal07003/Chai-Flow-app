@@ -67,8 +67,15 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
             .catch(() => {});
         }
       }
-      if (deliveriesRes && deliveriesRes.length > 0) {
-        setDelivery(deliveriesRes[0]);
+      if (deliveriesRes) {
+        const dList: BackendDelivery[] = Array.isArray(deliveriesRes)
+          ? deliveriesRes
+          : 'results' in deliveriesRes
+          ? (deliveriesRes as any).results
+          : [];
+        if (dList.length > 0) {
+          setDelivery(dList[0]);
+        }
       }
     } catch (err: any) {
       console.log('Error loading order details:', err);
