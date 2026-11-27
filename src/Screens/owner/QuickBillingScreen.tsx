@@ -63,12 +63,16 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   const routeDraftId = route?.params?.draftId;
   const isFromTab = Boolean(route?.params?.fromTab);
 
-  // Show Back Button if:
-  // 1. In Order Mode (e.g. Orders -> New Order)
-  // 2. Editing an existing draft (draftId present)
-  // 3. Came with an explicit non-tab flag (fromOrders, customer prefill, prefilled items)
-  // When opened directly from the Billing bottom tab, showBackButton is false.
-  const showBackButton = isOrderMode || Boolean(routeDraftId) || Boolean(route?.params?.fromOrders) || (Boolean(routeCustomer || initialCustomerId || prefilledItems) && !isFromTab);
+  // Handle Back Navigation cleanly:
+  // If the navigation stack can go back, return to previous screen.
+  // Otherwise, default fallback to Billing tab.
+  const handleGoBack = () => {
+    if (navigation?.canGoBack && navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('Billing');
+    }
+  };
 
   // Draft Edit State
   const [editingDraft, setEditingDraft] = useState<DraftInvoice | null>(null);
@@ -199,11 +203,14 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     return `₹${str}`;
   }, []);
 
-  // Filtered Products
+  // Filtered Products (Strictly Active Products Only for new billing)
   const filteredProducts = useMemo(() => {
-    if (!productSearchQuery.trim()) return products;
+    // Exclude deactivated / inactive products from new billing selection
+    const activeProducts = products.filter(p => p.is_available !== false);
+
+    if (!productSearchQuery.trim()) return activeProducts;
     const q = productSearchQuery.toLowerCase();
-    return products.filter(
+    return activeProducts.filter(
       p =>
         p.name.toLowerCase().includes(q) ||
         p.category?.toLowerCase().includes(q),
@@ -741,11 +748,21 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       const cleanDueDate = trimmedDueDate || null;
       const cleanNotes = draftNotes.trim();
 
+      // Validate customer selection
+      if (!selectedCustomer) {
+        Toast.show({
+          type: 'error',
+          text1: 'Customer Required',
+          text2: 'Please select an existing customer before saving the bill.',
+        });
+        return;
+      }
+
       // Create official invoice directly -> POST /api/v1/billing/invoices/
       const createdInvoice = await billingService.createInvoice({
-        customer_id: selectedCustomer ? selectedCustomer.id : null,
-        customer_name: selectedCustomer ? selectedCustomer.name : 'Walk-in Customer',
-        customer_phone: selectedCustomer?.phone || '',
+        customer_id: selectedCustomer.id,
+        customer_name: selectedCustomer.name,
+        customer_phone: selectedCustomer.phone || '',
         notes: cleanNotes,
         discount_amount: discountAmount,
         items: itemsPayload,
@@ -801,16 +818,16 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       return;
     }
 
-    if (isOrderMode) {
-      if (!selectedCustomer) {
-        Toast.show({
-          type: 'error',
-          text1: 'Customer Required',
-          text2: 'Please select a customer for this order.',
-        });
-        return;
-      }
+    if (!selectedCustomer) {
+      Toast.show({
+        type: 'error',
+        text1: 'Customer Required',
+        text2: 'Please select an existing customer to proceed with billing.',
+      });
+      return;
+    }
 
+    if (isOrderMode) {
       const assignedPartnerName = selectedPartnerId
         ? partners.find(p => p.id === selectedPartnerId)?.name || 'Assigned Partner'
         : 'Unassigned (Kitchen queue)';
@@ -840,15 +857,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     }
     if (selectedPartnerId) {
       const effectiveAddress = deliveryAddress.trim() || selectedCustomer?.address?.trim();
-      if (!selectedCustomer && !deliveryAddress.trim()) {
-        Toast.show({
-          type: 'error',
-          text1: 'Delivery Address Required',
-          text2: 'Please enter a destination address for this walk-in delivery order.',
-        });
-        return;
-      }
-      if (selectedCustomer && !effectiveAddress) {
+      if (!effectiveAddress) {
         Toast.show({
           type: 'error',
           text1: 'Delivery Address Required',
@@ -865,7 +874,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     setConfirmDialogConfig({
       visible: true,
       title: 'Save & Finalize Bill?',
-      description: `Customer: ${selectedCustomer ? selectedCustomer.name : 'Walk-in Customer'}\nItems: ${totalItemsCount} units\nSubtotal: ₹${subtotal}${discountAmount > 0 ? ` • Discount: -₹${discountAmount}` : ''}\nFinal Bill Amount: ₹${grandTotal}\nDelivery Partner: ${assignedPartnerName}${dueDate ? `\nDue Date: ${dueDate}` : ''}\n\nNotice: This will create an official invoice and post directly to the Customer Ledger.`,
+      description: `Customer: ${selectedCustomer?.name || 'Customer'}\nItems: ${totalItemsCount} units\nSubtotal: ₹${subtotal}${discountAmount > 0 ? ` • Discount: -₹${discountAmount}` : ''}\nFinal Bill Amount: ₹${grandTotal}\nDelivery Partner: ${assignedPartnerName}${dueDate ? `\nDue Date: ${dueDate}` : ''}\n\nNotice: This will create an official invoice and post directly to the Customer Ledger.`,
       confirmLabel: 'Save Bill',
       cancelLabel: 'Cancel',
       type: 'info',
@@ -879,15 +888,14 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       {/* HEADER */}
       <View style={styles.topHeaderBar}>
         <View style={styles.headerTitleGroup}>
-          {showBackButton && (
-            <TouchableOpacity
-              style={styles.backBtn}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="arrow-back" size={22} color="#111827" />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={handleGoBack}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="arrow-back" size={22} color="#111827" />
+          </TouchableOpacity>
 
           <View style={styles.teaLogoIconContainer}>
             <Ionicons name={isOrderMode ? "cart" : "receipt"} size={16} color="#8C331A" />
@@ -950,16 +958,12 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               <Text style={styles.customerName}>
                 {selectedCustomer
                   ? selectedCustomer.name
-                  : isOrderMode
-                    ? 'Select Customer (Required)'
-                    : 'Walk-in Customer'}
+                  : 'Select Customer (Required)'}
               </Text>
               <Text style={styles.customerSub} numberOfLines={1}>
                 {selectedCustomer
                   ? `${selectedCustomer.phone ? selectedCustomer.phone + ' • ' : ''}${selectedCustomer.address || 'Counter Account'}`
-                  : isOrderMode
-                    ? 'Tap Select / Add to assign order recipient'
-                    : 'Counter Sale (No account selected)'}
+                  : 'Tap Select / Add to choose a registered customer'}
               </Text>
             </View>
 
@@ -1000,13 +1004,36 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             optional={true}
           />
 
+          {/* Delivery Timing: Visible when Delivery Partner is selected in Draft mode */}
+          {(!isOrderMode && selectedPartnerId) && (
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+              <View style={{ flex: 1 }}>
+                <AppDatePicker
+                  label="DELIVERY DATE"
+                  value={deliveryDate}
+                  onChange={setDeliveryDate}
+                  placeholder="Select Date"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppTimePicker
+                  label="DELIVERY TIME"
+                  value={deliveryTime}
+                  onChange={setDeliveryTime}
+                  placeholder="Select Time"
+                  outputFormat="HH:MM"
+                />
+              </View>
+            </View>
+          )}
+
           {/* Delivery Address field: Shown when in Order Mode OR when a Delivery Partner is selected in Draft Mode */}
           {(!isOrderMode && selectedPartnerId) && (
             <View style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                 <Ionicons name="location-outline" size={14} color="#8C331A" style={{ marginRight: 4 }} />
                 <Text style={styles.orderFieldLabel}>
-                  DELIVERY DESTINATION ADDRESS {selectedCustomer ? '(OPTIONAL OVERRIDE)' : '* (REQUIRED FOR WALK-IN)'}
+                  DELIVERY DESTINATION ADDRESS {selectedCustomer ? '(OPTIONAL OVERRIDE)' : '* (REQUIRED)'}
                 </Text>
               </View>
               <View style={styles.orderAddressBox}>
