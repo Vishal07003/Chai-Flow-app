@@ -60,14 +60,11 @@ export default function PendingPaymentsScreen({ navigation }: any) {
   const [isCollectModalVisible, setIsCollectModalVisible] = useState(false);
   const [paidAmountInput, setPaidAmountInput] = useState('');
 
-  // Filter invoices to only show unpaid/pending invoices
+  // Filter invoices to only show unpaid/pending invoices with outstanding balances
   const pendingInvoices = useMemo(() => {
     let list = invoices.filter(i => {
-      const numVal =
-        i.numericAmount !== undefined
-          ? i.numericAmount
-          : parseInt((i.amount || '').replace(/[^0-9]/g, '')) || 0;
-      return i.status !== 'PAID' && numVal > 0;
+      const remaining = i.pendingAmount !== undefined ? i.pendingAmount : (i.numericAmount || 0);
+      return i.status !== 'PAID' && remaining > 0;
     });
 
     if (activeTab === 'PENDING') {
@@ -92,11 +89,8 @@ export default function PendingPaymentsScreen({ navigation }: any) {
 
   const totalOutstandingSum = useMemo(() => {
     return pendingInvoices.reduce((acc, curr) => {
-      const val =
-        curr.numericAmount !== undefined
-          ? curr.numericAmount
-          : parseInt((curr.amount || '').replace(/[^0-9]/g, '')) || 0;
-      return acc + val;
+      const remaining = curr.pendingAmount !== undefined ? curr.pendingAmount : (curr.numericAmount || 0);
+      return acc + remaining;
     }, 0);
   }, [pendingInvoices]);
 
@@ -108,12 +102,14 @@ export default function PendingPaymentsScreen({ navigation }: any) {
 
   // Open Payment Collection Bottom Sheet
   const handleOpenCollectModal = (invoice: InvoiceItem) => {
-    const numVal =
-      invoice.numericAmount !== undefined
+    const remainingVal =
+      invoice.pendingAmount !== undefined
+        ? invoice.pendingAmount
+        : invoice.numericAmount !== undefined
         ? invoice.numericAmount
         : parseInt((invoice.amount || '').replace(/[^0-9]/g, '')) || 0;
     setSelectedInvoice(invoice);
-    setPaidAmountInput(numVal.toString());
+    setPaidAmountInput(remainingVal.toString());
     setIsCollectModalVisible(true);
   };
 
@@ -319,6 +315,12 @@ export default function PendingPaymentsScreen({ navigation }: any) {
             pendingInvoices.map(item => {
               const isOverdue = item.isOverdue || item.status === 'OVERDUE';
               const numVal =
+                item.pendingAmount !== undefined
+                  ? item.pendingAmount
+                  : item.numericAmount !== undefined
+                  ? item.numericAmount
+                  : parseInt((item.amount || '').replace(/[^0-9]/g, '')) || 0;
+              const totalVal =
                 item.numericAmount !== undefined
                   ? item.numericAmount
                   : parseInt((item.amount || '').replace(/[^0-9]/g, '')) || 0;
@@ -357,7 +359,7 @@ export default function PendingPaymentsScreen({ navigation }: any) {
                           id: `c_${item.id}`,
                           name: item.name,
                           address: item.customerAddress || 'Local Market Area',
-                          amount: item.numericAmount || 0,
+                          amount: numVal,
                           deliveryStatus: 'Active Customer',
                           hasDot: true,
                           isOverdue: item.isOverdue || false,
@@ -392,21 +394,14 @@ export default function PendingPaymentsScreen({ navigation }: any) {
                 {/* Amount & Due Row */}
                 <View style={styles.cardInfoBox}>
                   <View>
-                    <Text style={styles.infoLabel}>Due Date / Terms</Text>
-                    <Text
-                      style={[
-                        styles.infoVal,
-                        isOverdue && { color: '#DC2626' },
-                      ]}
-                    >
-                      {item.due}
-                    </Text>
+                    <Text style={styles.infoLabel}>Total Bill</Text>
+                    <Text style={styles.infoVal}>₹{totalVal.toLocaleString('en-IN')}</Text>
                   </View>
 
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.infoLabel}>Amount Due</Text>
-                    <Text style={styles.amountVal}>
-                      ₹{numVal.toLocaleString()}
+                    <Text style={styles.infoLabel}>Remaining Due</Text>
+                    <Text style={[styles.amountVal, { color: '#DC2626' }]}>
+                      ₹{numVal.toLocaleString('en-IN')}
                     </Text>
                   </View>
                 </View>
@@ -458,6 +453,15 @@ export default function PendingPaymentsScreen({ navigation }: any) {
         onSubmit={handleConfirmCollection}
         customerName={selectedInvoice ? `${selectedInvoice.name} (${selectedInvoice.invoiceNo || selectedInvoice.id})` : 'Customer'}
         totalPendingAmount={selectedNumVal}
+        initialAmount={selectedNumVal}
+        invoices={selectedInvoice ? [
+          {
+            id: selectedInvoice.id,
+            invoice_number: selectedInvoice.invoiceNo || selectedInvoice.id,
+            pending_amount: selectedInvoice.pendingAmount !== undefined ? selectedInvoice.pendingAmount : (selectedInvoice.numericAmount || 0),
+            created_at: selectedInvoice.createdAt || selectedInvoice.date,
+          }
+        ] : []}
       />
 
       {/* CUSTOM DIALOG POPUP */}
