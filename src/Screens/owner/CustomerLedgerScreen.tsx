@@ -25,7 +25,7 @@ import billingService, {
 import { pdfService } from '../../services/pdf.service';
 import { useApp } from '../../context/AppContext';
 import AppToast from '../../utils/toast';
-import { colors, fontFamilies } from '../../theme';
+import { colors, fontFamilies, shadows } from '../../theme';
 
 interface CustomerLedgerScreenProps {
   route: any;
@@ -1799,6 +1799,13 @@ const styles = StyleSheet.create({
     marginLeft: 3,
   },
   // Export Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
   exportModalContent: {
     width: '90%',
     maxWidth: 400,
