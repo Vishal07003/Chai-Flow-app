@@ -8,6 +8,7 @@ import {
   TextInput,
   Share,
   FlatList,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -86,14 +87,13 @@ export default function InvoicesScreen({ navigation }: any) {
     let unpaid = 0;
 
     invoices.forEach(i => {
-      const val =
-        i.numericAmount || parseInt(i.amount.replace(/[^0-9]/g, '')) || 0;
-      total += val;
-      if (i.status === 'PAID') {
-        paid += val;
-      } else {
-        unpaid += val;
-      }
+      const grand = i.numericAmount || parseInt((i.amount || '').replace(/[^0-9]/g, '')) || 0;
+      const rec = i.paidAmount !== undefined ? i.paidAmount : (i.status === 'PAID' ? grand : 0);
+      const rem = i.pendingAmount !== undefined ? i.pendingAmount : (i.status === 'PAID' ? 0 : grand);
+
+      total += grand;
+      paid += rec;
+      unpaid += rem;
     });
 
     return {
@@ -103,10 +103,23 @@ export default function InvoicesScreen({ navigation }: any) {
     };
   }, [invoices]);
 
-  const handleMarkPaid = (id: string) => {
-    markInvoiceAsPaid(id);
-    setToastMessage('Invoice marked as PAID & added to revenue collections!');
-    setTimeout(() => setToastMessage(''), 2500);
+  const handleMarkPaid = (item: InvoiceItem) => {
+    const dueAmt = item.pendingAmount !== undefined ? item.pendingAmount : (item.numericAmount || 0);
+    Alert.alert(
+      'Confirm Payment',
+      `Record full settlement of ₹${dueAmt.toLocaleString('en-IN')} for ${item.invoiceNo || 'invoice'}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Mark Paid',
+          onPress: async () => {
+            await markInvoiceAsPaid(item.id);
+            setToastMessage('Payment recorded & invoice settled!');
+            setTimeout(() => setToastMessage(''), 2500);
+          },
+        },
+      ]
+    );
   };
 
   const formatInvoiceDateTime = (item: InvoiceItem) => {
@@ -222,12 +235,18 @@ export default function InvoicesScreen({ navigation }: any) {
 
         <View style={styles.cardBottomRow}>
           <View>
-            <Text style={styles.dueLabel}>Terms / Due</Text>
-            <Text style={styles.dueVal}>{item.due}</Text>
+            <Text style={styles.dueLabel}>
+              {isPaid ? 'Payment Status' : 'Remaining Balance'}
+            </Text>
+            <Text style={[styles.dueVal, !isPaid && { color: '#DC2626', fontWeight: '800' }]}>
+              {item.pendingAmount !== undefined
+                ? (isPaid ? 'Paid in Full' : `₹${item.pendingAmount.toLocaleString('en-IN')} due`)
+                : item.due}
+            </Text>
           </View>
 
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.amountLabel}>Total Payable</Text>
+            <Text style={styles.amountLabel}>Total Bill</Text>
             <Text style={styles.amountVal}>{item.amount}</Text>
           </View>
         </View>
@@ -238,7 +257,7 @@ export default function InvoicesScreen({ navigation }: any) {
             <TouchableOpacity
               activeOpacity={0.8}
               style={styles.cardActionPaidBtn}
-              onPress={() => handleMarkPaid(item.id)}
+              onPress={() => handleMarkPaid(item)}
             >
               <Ionicons
                 name="checkmark-circle-outline"
@@ -256,7 +275,7 @@ export default function InvoicesScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <Header
-        title="Orders Management"
+        title="Invoices"
         showBack={true}
         showNotification={false}
       />
@@ -373,7 +392,7 @@ export default function InvoicesScreen({ navigation }: any) {
                   />
                   <TextInput
                     style={styles.searchInput}
-                    placeholder="Search order by customer, ID or amount..."
+                    placeholder="Search invoice by customer, ID or amount..."
                     placeholderTextColor="#A09489"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -394,36 +413,29 @@ export default function InvoicesScreen({ navigation }: any) {
                 <View style={styles.sectionHeaderRow}>
                   <Text style={styles.sectionTitle}>
                     {activeTab === 'PENDING'
-                      ? 'PENDING ORDERS LIST'
+                      ? 'PENDING INVOICES LIST'
                       : activeTab === 'OVERDUE'
-                      ? 'OVERDUE ORDERS LIST'
+                      ? 'OVERDUE INVOICES LIST'
                       : activeTab === 'PAID'
-                      ? 'PAID ORDERS LIST'
-                      : 'ALL ORDERS LIST'}
+                      ? 'PAID INVOICES LIST'
+                      : 'ALL INVOICES LIST'}
                   </Text>
                   <Text style={styles.countBadge}>{filteredInvoices.length} Items</Text>
                 </View>
               </View>
             );
           }
-
-          // Order Card
+          // Invoice Card
           return renderInvoiceCard({ item });
         }}
         ListEmptyComponent={
           filteredInvoices.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="document-text-outline" size={48} color="#D1C7BD" />
-              <Text style={styles.emptyTitle}>No Orders Found</Text>
+              <Text style={styles.emptyTitle}>No Invoices Found</Text>
               <Text style={styles.emptySub}>
-                There are no orders matching your current filter settings.
+                There are no invoices matching your current filter settings.
               </Text>
-              <TouchableOpacity
-                style={[styles.createNewBtn, { marginTop: 14 }]}
-                onPress={() => navigation.navigate('CreateInvoice')}
-              >
-                <Text style={styles.createNewBtnText}>+ Create Order</Text>
-              </TouchableOpacity>
             </View>
           ) : null
         }
