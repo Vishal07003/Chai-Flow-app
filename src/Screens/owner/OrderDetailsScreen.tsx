@@ -14,6 +14,7 @@ import deliveryService, { BackendDelivery } from '../../services/delivery.servic
 import billingService, { BackendInvoice } from '../../services/billing.service';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import AppToast from '../../utils/toast';
+import { formatDateTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export default function OrderDetailsScreen({ route, navigation }: any) {
@@ -203,15 +204,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
 
   const badge = getStatusBadge(order.status);
   const paymentBadge = getPaymentBadge();
-  const formattedDate = order.created_at
-    ? new Date(order.created_at).toLocaleString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
+  const formattedDate = order.created_at ? formatDateTime(order.created_at) : '';
 
   // Actual delivered quantities
   const deliveredItems = delivery?.delivered_items || [];
