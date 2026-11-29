@@ -1,543 +1,476 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  Text,
-  TouchableOpacity,
+  ScrollView,
   RefreshControl,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { Header } from '../../components/common';
-import { InvoiceCard } from '../../components/owner';
-import { useApp } from '../../context/AppContext';
-import { billingService } from '../../services';
-import type { DashboardStats } from '../../services/billing.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Text } from '../../components/common/AppText';
+import Icon from '../../components/common/Icon';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import {
+  billingService,
+  BillingCustomer,
+  DashboardStats,
+} from '../../services/billing.service';
+import { callPhone } from '../../utils/contact';
+import { rupees, toNumber } from '../../utils/money';
+import deliveryService, {
+  BackendDelivery,
+} from '../../services/delivery.service';
+import { useT } from '../../i18n/LanguageContext';
+import { colors } from '../../theme';
 
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** A delivery counts as "today" if it is scheduled today, or unscheduled and created today. */
+const isTodays = (d: BackendDelivery, today: string) => {
+  const o = d.order_details;
+  const date =
+    o?.scheduled_delivery_date ||
+    o?.delivery_date ||
+    o?.created_at?.slice(0, 10);
+  return date === today;
+};
+
+/** Owner Home: money in, money owed, today's deliveries, and anything that needs a decision. */
 export default function DashboardScreen() {
   const navigation = useNavigation<any>();
-  const { invoices, refreshBackendData } = useApp();
-
+  const { t, lang, pick } = useT();
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [deliveries, setDeliveries] = useState<BackendDelivery[]>([]);
+  const [customers, setCustomers] = useState<BillingCustomer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [liveStats, setLiveStats] = useState<DashboardStats | null>(null);
 
-  const fetchLiveStats = async () => {
-    try {
-      const stats = await billingService.getDashboardStats();
-      if (stats) {
-        setLiveStats(stats);
-      }
-    } catch (err) {
-      console.log('Error fetching dashboard stats:', err);
-    }
-  };
-
-  useEffect(() => {
-    fetchLiveStats();
-    const unsubscribe = navigation.addListener('focus', () => {
-      fetchLiveStats();
-      refreshBackendData();
-    });
-    return unsubscribe;
-  }, [navigation, refreshBackendData]);
-
-  const onRefresh = React.useCallback(async () => {
-    setRefreshing(true);
-    await Promise.all([fetchLiveStats(), refreshBackendData()]);
+  const load = useCallback(async () => {
+    const [s, d, c] = await Promise.allSettled([
+      billingService.getDashboardStats(),
+      deliveryService.getDeliveries(),
+      billingService.getCustomers(),
+    ]);
+    if (s.status === 'fulfilled') setStats(s.value);
+    if (d.status === 'fulfilled')
+      setDeliveries(Array.isArray(d.value) ? d.value : d.value.results || []);
+    if (c.status === 'fulfilled')
+      setCustomers(Array.isArray(c.value) ? c.value : []);
+    setLoading(false);
     setRefreshing(false);
-  }, [refreshBackendData]);
+  }, []);
 
-  // Financial figures strictly matching requirements:
-  // Today's Sales = invoices created today
-  // Total Received = cash + online received today
-  // Total Pending = actual outstanding balance across invoices
-  const todaySalesNum = liveStats?.total_sales
-    ? parseFloat(liveStats.total_sales)
-    : 0;
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
-  const todayReceivedNum = liveStats?.total_received
-    ? parseFloat(liveStats.total_received)
-    : liveStats?.cash_received && liveStats?.online_received
-    ? parseFloat(liveStats.cash_received) + parseFloat(liveStats.online_received)
-    : 0;
+  const today = useMemo(() => {
+    const iso = todayISO();
+    const list = deliveries.filter(d => isTodays(d, iso));
+    const done = list.filter(d => d.status === 'delivered').length;
+    const failed = list.filter(d => d.status === 'failed').length;
+    const unassigned = list.filter(
+      d => !d.driver && d.status !== 'delivered' && d.status !== 'failed',
+    ).length;
+    return { total: list.length, done, failed, unassigned };
+  }, [deliveries]);
 
-  const totalPendingNum = liveStats?.total_pending
-    ? parseFloat(liveStats.total_pending)
-    : 0;
+  const attention = [
+    today.unassigned > 0 && {
+      icon: 'person-add-outline',
+      text: t('owner.unassigned', { n: today.unassigned }),
+      to: 'Orders',
+    },
+    today.failed > 0 && {
+      icon: 'close-circle-outline',
+      text: t('owner.failed', { n: today.failed }),
+      to: 'Orders',
+    },
+    (stats?.pending_orders_count ?? 0) > 0 && {
+      icon: 'time-outline',
+      text: t('owner.waiting', { n: stats!.pending_orders_count! }),
+      to: 'Orders',
+    },
+  ].filter(Boolean) as Array<{ icon: string; text: string; to: string }>;
 
-  const todayOrdersCount = liveStats?.today_orders_count ?? 0;
-  const pendingOrdersCount = liveStats?.pending_orders_count ?? 0;
-
-  // Recent 5 invoices sorted by id descending
-  const recentInvoices = [...invoices].slice(0, 5);
+  const dateLabel = new Date().toLocaleDateString(
+    lang === 'hi' ? 'hi-IN' : 'en-IN',
+    {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    },
+  );
+  const overdue = stats?.defaulters_count ?? 0;
+  const topDues = [...customers]
+    .filter(c => toNumber(c.total_pending_amount) > 0)
+    .sort(
+      (a, b) =>
+        toNumber(b.total_pending_amount) - toNumber(a.total_pending_amount),
+    )
+    .slice(0, 3);
+  const progress = today.total ? today.done / today.total : 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Header */}
-      <Header title="Chai Flow" showNotification={true} />
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader title={t('tab.today')} subtitle={dateLabel} />
 
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        enableOnAndroid={true}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#8C331A"
-            colors={['#8C331A']}
-          />
-        }
-      >
-        {/* 1. FINANCIAL KPI SUMMARY BANNER */}
-        <View style={styles.kpiHeroCard}>
-          <View style={styles.kpiTopRow}>
-            <View>
-              <Text style={styles.kpiLabel}>TODAY'S SALES</Text>
-              <Text style={styles.kpiMainValue}>
-                ₹{todaySalesNum.toLocaleString()}
-              </Text>
-            </View>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.reportsPill}
-              onPress={() => navigation.navigate('Reports')}
-            >
-              <Text style={styles.reportsPillText}>Reports</Text>
-              <Ionicons name="arrow-forward" size={14} color="#F7D3C6" />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.kpiDivider} />
-
-          <View style={styles.kpiBottomRow}>
-            <View style={styles.kpiSubCol}>
-              <View style={styles.dotLabelRow}>
-                <View style={[styles.dot, { backgroundColor: '#10B981' }]} />
-                <Text style={styles.kpiSubLabel}>TODAY RECEIVED</Text>
-              </View>
-              <Text style={styles.kpiSubValueGreen}>
-                ₹{todayReceivedNum.toLocaleString()}
-              </Text>
-            </View>
-
-            <View style={styles.verticalDivider} />
-
-            <View style={styles.kpiSubCol}>
-              <View style={styles.dotLabelRow}>
-                <View style={[styles.dot, { backgroundColor: '#F87171' }]} />
-                <Text style={styles.kpiSubLabel}>PENDING DUE</Text>
-              </View>
-              <Text style={styles.kpiSubValueRed}>
-                ₹{totalPendingNum.toLocaleString()}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 2. OPERATIONAL STRIP: ORDERS & NEW COUNTER BILL */}
-        <View style={styles.orderStatusStrip}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.orderMetricBadge}
-            onPress={() => navigation.navigate('Orders')}
-          >
-            <View style={styles.orderMetricIconBox}>
-              <Ionicons name="cart" size={18} color="#8C331A" />
-            </View>
-            <View>
-              <Text style={styles.orderMetricLabel}>TODAY'S ORDERS</Text>
-              <Text style={styles.orderMetricVal}>{todayOrdersCount}</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.orderMetricBadge}
-            onPress={() => navigation.navigate('Orders')}
-          >
-            <View style={[styles.orderMetricIconBox, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="time" size={18} color="#D97706" />
-            </View>
-            <View>
-              <Text style={styles.orderMetricLabel}>PENDING ORDERS</Text>
-              <Text style={[styles.orderMetricVal, { color: pendingOrdersCount > 0 ? '#D97706' : '#1F1511' }]}>
-                {pendingOrdersCount}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* 3. PRIMARY ACTION: QUICK BILLING / NEW COUNTER BILL */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          style={styles.primaryActionCard}
-          onPress={() => navigation.navigate('QuickBilling')}
-        >
-          <View style={styles.primaryActionLeft}>
-            <View style={styles.primaryActionIconBox}>
-              <Ionicons name="flash" size={24} color="#FFFFFF" />
-            </View>
-            <View style={styles.primaryActionTextCol}>
-              <Text style={styles.primaryActionTitle}>New Counter Bill</Text>
-              <Text style={styles.primaryActionSubtitle}>
-                Instant product selection & checkout
-              </Text>
-            </View>
-          </View>
-          <View style={styles.primaryActionBtnPill}>
-            <Text style={styles.primaryActionBtnText}>Open</Text>
-            <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
-          </View>
-        </TouchableOpacity>
-
-        {/* 4. CORE MODULE SHORTCUTS 4-GRID */}
-        <Text style={styles.sectionHeader}>QUICK SHORTCUTS</Text>
-        <View style={styles.gridContainer}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.gridCard}
-            onPress={() => navigation.navigate('Products')}
-          >
-            <View style={[styles.gridIconCircle, { backgroundColor: '#EFF6FF' }]}>
-              <Ionicons name="cube-outline" size={20} color="#2563EB" />
-            </View>
-            <Text style={styles.gridTitle}>Products</Text>
-            <Text style={styles.gridSubtitle}>Catalog & prices</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.gridCard}
-            onPress={() => navigation.navigate('Invoices')}
-          >
-            <View style={[styles.gridIconCircle, { backgroundColor: '#FDEBE4' }]}>
-              <Ionicons name="receipt-outline" size={20} color="#8C331A" />
-            </View>
-            <Text style={styles.gridTitle}>Invoices</Text>
-            <Text style={styles.gridSubtitle}>A4 PDF & bills</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.gridCard}
-            onPress={() => navigation.navigate('Customers')}
-          >
-            <View style={[styles.gridIconCircle, { backgroundColor: '#ECFDF5' }]}>
-              <Ionicons name="people-outline" size={20} color="#059669" />
-            </View>
-            <Text style={styles.gridTitle}>Customers</Text>
-            <Text style={styles.gridSubtitle}>Ledger & balances</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.gridCard}
-            onPress={() => navigation.navigate('Reports')}
-          >
-            <View style={[styles.gridIconCircle, { backgroundColor: '#FFFBEB' }]}>
-              <Ionicons name="bar-chart-outline" size={20} color="#D97706" />
-            </View>
-            <Text style={styles.gridTitle}>Reports</Text>
-            <Text style={styles.gridSubtitle}>Sales audit & MTD</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. RECENT INVOICES SECTION */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeader}>RECENT INVOICES</Text>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('Invoices')}
-          >
-            <Text style={styles.viewAllText}>
-              View All ({invoices.length})
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {recentInvoices.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="receipt-outline" size={32} color="#D1C7BD" />
-            <Text style={styles.emptyText}>No invoices recorded yet</Text>
-          </View>
-        ) : (
-          recentInvoices.map(inv => (
-            <InvoiceCard
-              key={inv.id}
-              name={inv.name}
-              invoiceNo={inv.invoiceNo}
-              amount={inv.amount}
-              due={inv.due}
-              isOverdue={inv.isOverdue}
-              status={inv.status}
-              onPress={() => navigation.navigate('InvoiceDetail', { invoiceId: inv.id, invoice: inv })}
+      {loading ? (
+        <ActivityIndicator
+          style={styles.loader}
+          size="large"
+          color={colors.primary}
+        />
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
             />
-          ))
-        )}
-      </KeyboardAwareScrollView>
+          }
+        >
+          {/* Money in today, next to what was sold today */}
+          <View style={[styles.block, styles.twoCol]}>
+            <View style={styles.flex}>
+              <Text style={styles.label}>{t('owner.collectedToday')}</Text>
+              <Text style={styles.bigMoney}>
+                {rupees(stats?.total_received)}
+              </Text>
+              <Text style={styles.sub}>
+                {t('owner.cashUpi', {
+                  cash: rupees(stats?.cash_received),
+                  online: rupees(stats?.online_received),
+                })}
+              </Text>
+            </View>
+            <View style={[styles.flex, styles.colDivider]}>
+              <Text style={styles.label}>{t('owner.salesToday')}</Text>
+              <Text style={styles.money}>{rupees(stats?.total_sales)}</Text>
+              <Text style={styles.sub}>
+                {t('owner.billsCount', { n: stats?.invoices_count ?? 0 })}
+              </Text>
+            </View>
+          </View>
+
+          {/* Money owed (tap: who owes) */}
+          <TouchableOpacity
+            style={[styles.block, styles.row]}
+            onPress={() => navigation.navigate('Customers', { filter: 'due' })}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <View style={styles.flex}>
+              <Text style={styles.label}>{t('owner.totalDue')}</Text>
+              <Text style={styles.money}>{rupees(stats?.total_pending)}</Text>
+              <Text style={[styles.sub, overdue > 0 && styles.warn]}>
+                {overdue > 0
+                  ? t('owner.overdue', { n: overdue })
+                  : t('owner.noOverdue')}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={24} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          {/* Today's deliveries */}
+          <TouchableOpacity
+            style={[styles.block, styles.row]}
+            onPress={() => navigation.navigate('Orders')}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <View style={styles.flex}>
+              <Text style={styles.label}>
+                {t('owner.deliveries')} · {t('owner.ordersToday')}{' '}
+                {stats?.today_orders_count ?? 0}
+              </Text>
+              {today.total > 0 ? (
+                <>
+                  <Text style={styles.money}>
+                    {t('owner.deliveredOf', {
+                      done: today.done,
+                      total: today.total,
+                    })}
+                  </Text>
+                  <View style={styles.track}>
+                    <View
+                      style={[
+                        styles.fill,
+                        { width: `${Math.round(progress * 100)}%` },
+                      ]}
+                    />
+                  </View>
+                </>
+              ) : (
+                <Text style={styles.sub}>{t('owner.noDeliveries')}</Text>
+              )}
+            </View>
+            <Icon name="chevron-forward" size={24} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          {/* Who owes the most: name, amount, one-tap call */}
+          {topDues.length > 0 ? (
+            <>
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionTitle}>{t('owner.topDues')}</Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    navigation.navigate('Customers', { filter: 'due' })
+                  }
+                  style={styles.seeAll}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.seeAllText}>{t('owner.seeAll')}</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.group}>
+                {topDues.map((c, i) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.dueRow, i > 0 && styles.divider]}
+                    onPress={() =>
+                      navigation.navigate('CustomerDetail', {
+                        customerId: c.id,
+                        customer: c,
+                      })
+                    }
+                    accessibilityRole="button"
+                  >
+                    <View style={styles.flex}>
+                      <Text style={styles.dueName} numberOfLines={1}>
+                        {pick(c.name, c.name_hi)}
+                      </Text>
+                      <Text style={styles.dueAmount}>
+                        {rupees(c.total_pending_amount)}
+                      </Text>
+                    </View>
+                    {c.phone ? (
+                      <TouchableOpacity
+                        style={styles.callButton}
+                        onPress={() => callPhone(c.phone)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('common.call')} ${c.name}`}
+                      >
+                        <Icon
+                          name="call-outline"
+                          size={22}
+                          color={colors.primary}
+                        />
+                      </TouchableOpacity>
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          ) : null}
+
+          {/* Only what needs a decision */}
+          <Text style={styles.section}>{t('owner.attention')}</Text>
+          {attention.length === 0 ? (
+            <View style={styles.allGood}>
+              <Icon
+                name="checkmark-circle-outline"
+                size={22}
+                color={colors.primary}
+              />
+              <Text style={styles.allGoodText}>{t('owner.allGood')}</Text>
+            </View>
+          ) : (
+            <View style={styles.group}>
+              {attention.map((a, i) => (
+                <TouchableOpacity
+                  key={a.text}
+                  style={[styles.attentionRow, i > 0 && styles.divider]}
+                  onPress={() => navigation.navigate(a.to)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.attentionIcon}>
+                    <Icon name={a.icon} size={22} color="#B45309" />
+                  </View>
+                  <Text style={styles.attentionText}>{a.text}</Text>
+                  <Icon
+                    name="chevron-forward"
+                    size={20}
+                    color={colors.textMuted}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
+
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => navigation.navigate('QuickBilling')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={t('newOrder.button')}
+      >
+        <Icon name="add" size={24} color={colors.white} />
+        <Text style={styles.fabText}>{t('newOrder.button')}</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 64 },
+  content: { paddingHorizontal: 20, paddingBottom: 112 },
+  block: {
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  scrollContent: {
-    paddingHorizontal: spacing.LG,
-    paddingTop: 10,
-    paddingBottom: 28,
-  },
-
-  /* 1. KPI Hero Card */
-  kpiHeroCard: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.XL,
-    padding: 18,
-    marginBottom: 14,
-    ...shadows.md,
-  },
-  kpiTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  kpiLabel: {
-    ...typography.badge,
-    color: colors.primaryBg,
-    letterSpacing: 0.8,
-  },
-  kpiMainValue: {
-    ...typography.display,
-    color: colors.white,
-    marginTop: 2,
-  },
-  reportsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.LG,
-  },
-  reportsPillText: {
-    ...typography.caption,
-    fontWeight: '700',
-    color: colors.primaryBg,
-    marginRight: 4,
-  },
-  kpiDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    marginVertical: 14,
-  },
-  kpiBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  kpiSubCol: {
-    flex: 1,
-  },
-  dotLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 5,
-  },
-  kpiSubLabel: {
-    ...typography.badge,
-    color: colors.primaryBg,
-    letterSpacing: 0.6,
-  },
-  kpiSubValueGreen: {
-    ...typography.heading1,
-    fontWeight: '800',
-    color: '#D1FAE5',
-  },
-  kpiSubValueRed: {
-    ...typography.heading1,
-    fontWeight: '800',
-    color: '#FECACA',
-  },
-  verticalDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    marginHorizontal: spacing.LG,
-  },
-
-  /* Operational Order Status Strip */
-  orderStatusStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  orderMetricBadge: {
-    flex: 1,
-    backgroundColor: colors.surfaceContainer,
-    borderRadius: radius.LG,
-    padding: spacing.MD,
-    marginHorizontal: 3,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.sm,
-  },
-  orderMetricIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.MD,
-    backgroundColor: colors.primaryBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  orderMetricLabel: {
-    ...typography.badge,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-  },
-  orderMetricVal: {
-    ...typography.heading2,
-    fontWeight: '800',
-    color: colors.primaryDark,
-    marginTop: 1,
-  },
-
-  /* 2. Primary Action: New Counter Bill */
-  primaryActionCard: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.XL,
-    paddingVertical: 14,
-    paddingHorizontal: spacing.LG,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.LG,
-    ...shadows.md,
-  },
-  primaryActionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  primaryActionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.LG,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing.MD,
-  },
-  primaryActionTextCol: {
-    flex: 1,
-  },
-  primaryActionTitle: {
-    ...typography.heading2,
-    fontWeight: '800',
-    color: colors.white,
-  },
-  primaryActionSubtitle: {
-    ...typography.badge,
-    color: colors.primaryBg,
-    marginTop: 2,
-  },
-  primaryActionBtnPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.LG,
-    marginLeft: spacing.SM,
-  },
-  primaryActionBtnText: {
-    color: colors.white,
-    ...typography.badge,
-    fontWeight: '700',
-    marginRight: 2,
-  },
-
-  /* 3. Shortcuts 4-Grid */
-  sectionHeader: {
-    ...typography.badge,
-    fontWeight: '800',
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: 10,
-    marginLeft: 2,
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: spacing.LG,
-  },
-  gridCard: {
-    width: '48.5%',
-    backgroundColor: colors.surfaceContainer,
-    borderRadius: radius.XL,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.sm,
-  },
-  gridIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.LG,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.SM,
-  },
-  gridTitle: {
-    ...typography.body,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  gridSubtitle: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-
-  /* 4. Recent Invoices */
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  viewAllText: {
-    ...typography.caption,
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  label: { fontSize: 15, fontWeight: '500', color: colors.textSecondary },
+  bigMoney: {
+    marginTop: 4,
+    fontSize: 32,
+    lineHeight: 40,
     fontWeight: '700',
     color: colors.primary,
+    fontVariant: ['tabular-nums'],
   },
-  emptyCard: {
-    backgroundColor: colors.surfaceContainer,
-    borderRadius: radius.LG,
-    padding: spacing.XXL,
+  money: {
+    marginTop: 4,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  sub: { marginTop: 4, fontSize: 15, color: colors.textSecondary },
+  warn: { color: '#B45309', fontWeight: '600' },
+  track: {
+    height: 6,
+    marginTop: 10,
+    borderRadius: 3,
+    backgroundColor: '#F3F4F6',
+    overflow: 'hidden',
+  },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  twoCol: { flexDirection: 'row', gap: 16 },
+  colDivider: {
+    paddingLeft: 16,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: colors.border,
+  },
+  sectionRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 28,
+    marginBottom: 10,
+  },
+  sectionTitle: { fontSize: 18, fontWeight: '600', color: colors.textPrimary },
+  seeAll: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
+  seeAllText: { fontSize: 16, fontWeight: '600', color: colors.primary },
+  dueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  dueName: { fontSize: 16, color: colors.textPrimary },
+  dueAmount: {
+    marginTop: 2,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#B45309',
+    fontVariant: ['tabular-nums'],
+  },
+  callButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  emptyText: {
-    ...typography.metricLabel,
-    color: colors.textSecondary,
-    marginTop: spacing.SM,
+  section: {
+    marginTop: 28,
+    marginBottom: 10,
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
+  allGood: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+  },
+  allGoodText: { fontSize: 16, color: colors.textSecondary },
+  group: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  attentionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  attentionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFBEB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attentionText: {
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textPrimary,
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  fabText: { fontSize: 17, fontWeight: '700', color: colors.white },
 });

@@ -7,7 +7,7 @@ export const requestLocationPermission = async (): Promise<boolean> => {
       PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
       {
         title: 'Location Permission',
-        message: 'ChaiFlow requires access to your location for real-time delivery tracking.',
+        message: 'Basant Foods requires access to your location for real-time delivery tracking.',
         buttonNeutral: 'Ask Me Later',
         buttonNegative: 'Cancel',
         buttonPositive: 'OK',
@@ -27,7 +27,7 @@ export const requestCameraPermission = async (): Promise<boolean> => {
       PermissionsAndroid.PERMISSIONS.CAMERA,
       {
         title: 'Camera Permission',
-        message: 'ChaiFlow requires camera access to take profile & document photos.',
+        message: 'Basant Foods requires camera access to take profile & document photos.',
         buttonNeutral: 'Ask Me Later',
         buttonNegative: 'Cancel',
         buttonPositive: 'OK',

@@ -9,6 +9,7 @@ export interface Category {
 export interface BackendProduct {
   id: number;
   name: string;
+  name_hi?: string;
   category: number | null;
   category_name?: string;
   price: string;

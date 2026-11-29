@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
@@ -14,7 +12,8 @@ import {
   Dimensions,
   BackHandler,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
 import { validation } from '../../utils/validation';
 
 export interface AddCustomerFormData {
@@ -209,7 +208,7 @@ export default function AddCustomerModal({
             <View style={styles.modalHeader}>
               <View style={styles.headerTitleRow}>
                 <View style={styles.headerIconCircle}>
-                  <Ionicons name="person-add" size={14} color="#8C331A" />
+                  <Icon name="person-add" size={14} color="#0E6B2C" />
                 </View>
                 <Text style={styles.modalTitle}>{title}</Text>
               </View>
@@ -220,7 +219,7 @@ export default function AddCustomerModal({
                 style={styles.closeBtn}
                 accessibilityLabel="Close customer modal"
               >
-                <Ionicons name="close" size={18} color="#6B5E55" />
+                <Icon name="close" size={18} color="#5F6064" />
               </TouchableOpacity>
             </View>
 
@@ -237,7 +236,7 @@ export default function AddCustomerModal({
               {/* General Form Error Banner */}
               {errors.form ? (
                 <View style={styles.errorBanner}>
-                  <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                  <Icon name="alert-circle" size={16} color="#DC2626" />
                   <Text style={styles.errorBannerText}>{errors.form}</Text>
                 </View>
               ) : null}
@@ -249,7 +248,7 @@ export default function AddCustomerModal({
               <TextInput
                 style={[styles.modalInput, errors.name ? styles.inputError : null]}
                 placeholder="e.g. Ramesh Kumar"
-                placeholderTextColor="#A0958D"
+                placeholderTextColor="#95969A"
                 value={name}
                 onChangeText={val => {
                   setName(val);
@@ -268,7 +267,7 @@ export default function AddCustomerModal({
                 style={[styles.modalInput, errors.phone ? styles.inputError : null]}
                 keyboardType="phone-pad"
                 placeholder="e.g. 9876543210"
-                placeholderTextColor="#A0958D"
+                placeholderTextColor="#95969A"
                 value={phone}
                 maxLength={15}
                 onChangeText={val => {
@@ -287,7 +286,7 @@ export default function AddCustomerModal({
               <TextInput
                 style={styles.modalInput}
                 placeholder="e.g. Stall 12, Market Area"
-                placeholderTextColor="#A0958D"
+                placeholderTextColor="#95969A"
                 value={address}
                 onChangeText={setAddress}
               />
@@ -302,7 +301,7 @@ export default function AddCustomerModal({
                     style={[styles.modalInput, errors.openingBalance ? styles.inputError : null]}
                     keyboardType="numeric"
                     placeholder="0"
-                    placeholderTextColor="#A0958D"
+                    placeholderTextColor="#95969A"
                     value={openingBalance}
                     onChangeText={val => {
                       setOpeningBalance(val);
@@ -339,7 +338,7 @@ export default function AddCustomerModal({
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Icon name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                     <Text style={styles.modalSubmitText}>Save Customer</Text>
                   </>
                 )}
@@ -375,8 +374,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
-    shadowColor: '#2A2421',
+    borderColor: '#E4E5E9',
+    shadowColor: '#232428',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.18,
     shadowRadius: 14,
@@ -394,7 +393,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F5EBE6',
+    borderBottomColor: '#EBECF0',
     backgroundColor: '#FFFFFF',
   },
   headerTitleRow: {
@@ -405,7 +404,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#F5EBE6',
+    backgroundColor: '#EBECF0',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
@@ -413,16 +412,16 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2A2421',
+    color: '#232428',
     letterSpacing: -0.2,
   },
   closeBtn: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -438,7 +437,7 @@ const styles = StyleSheet.create({
   modalLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#6B5E55',
+    color: '#5F6064',
     letterSpacing: 0.4,
     marginTop: 10,
     marginBottom: 4,
@@ -450,18 +449,18 @@ const styles = StyleSheet.create({
   optionalText: {
     fontSize: 10,
     fontWeight: '500',
-    color: '#A0958D',
+    color: '#95969A',
     textTransform: 'none',
   },
   modalInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 13,
-    color: '#2A2421',
+    color: '#232428',
     height: 42,
   },
   inputError: {
@@ -500,7 +499,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F5EBE6',
+    borderTopColor: '#EBECF0',
     backgroundColor: '#FFFFFF',
     gap: 8,
   },
@@ -508,18 +507,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 9,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   modalCancelText: {
-    color: '#6B5E55',
+    color: '#5F6064',
     fontWeight: '700',
     fontSize: 13,
   },
   modalSubmitBtn: {
     flexDirection: 'row',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 9,
@@ -528,7 +527,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBtnDisabled: {
-    backgroundColor: '#C4BCB5',
+    backgroundColor: '#BCBDC1',
   },
   modalSubmitText: {
     color: '#FFFFFF',

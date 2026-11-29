@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   StyleProp,
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text } from './AppText';
+import Icon from './Icon';
 import TimePickerModal from './TimePickerModal';
 
 import { formatTime } from '../../utils/helpers';
@@ -82,10 +82,10 @@ export const AppTimePicker: React.FC<AppTimePickerProps> = ({
         accessibilityRole="button"
         accessibilityLabel={label || placeholder}
       >
-        <Ionicons
+        <Icon
           name="time-outline"
           size={18}
-          color="#8C331A"
+          color="#0E6B2C"
           style={styles.icon}
         />
         <Text
@@ -98,10 +98,10 @@ export const AppTimePicker: React.FC<AppTimePickerProps> = ({
         >
           {displayTime || placeholder}
         </Text>
-        <Ionicons
+        <Icon
           name="chevron-down"
           size={14}
-          color="#8C331A"
+          color="#0E6B2C"
           style={styles.chevron}
         />
       </TouchableOpacity>
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,

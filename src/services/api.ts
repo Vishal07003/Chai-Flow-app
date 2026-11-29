@@ -1,16 +1,44 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, STORAGE_KEYS } from '../constants/api.config';
 
+const REQUEST_TIMEOUT_MS = 20000;
+
+/** fetch that gives up after REQUEST_TIMEOUT_MS instead of hanging on a dead network. */
+async function fetchWithTimeout(url: string, options: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      const isWrite = options.method && options.method !== 'GET';
+      const timeoutErr: any = new Error(
+        isWrite
+          ? 'Network is slow. Please check if it was saved before trying again.'
+          : 'Network is slow. Please try again.',
+      );
+      timeoutErr.code = isWrite ? 'TIMEOUT_UNKNOWN_RESULT' : 'TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 class ApiClient {
   private isRefreshing = false;
-  private refreshSubscribers: Array<(token: string) => void> = [];
+  private refreshSubscribers: Array<(token: string | null) => void> = [];
 
-  private onRefreshed(token: string) {
+  /** Set by the app so an unrecoverable 401 sends the user back to login. */
+  onSessionExpired: (() => void) | null = null;
+
+  private onRefreshed(token: string | null) {
     this.refreshSubscribers.forEach(cb => cb(token));
     this.refreshSubscribers = [];
   }
 
-  private addRefreshSubscriber(cb: (token: string) => void) {
+  private addRefreshSubscriber(cb: (token: string | null) => void) {
     this.refreshSubscribers.push(cb);
   }
 
@@ -64,7 +92,7 @@ class ApiClient {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
+      const response = await fetchWithTimeout(`${API_BASE_URL}/auth/token/refresh/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh: refreshToken }),
@@ -74,6 +102,7 @@ class ApiClient {
         // If 401 or 400 (invalid or blacklisted refresh token), revoke tokens
         if (response.status === 401 || response.status === 400) {
           await this.clearTokens();
+          this.onSessionExpired?.();
         }
         return null;
       }
@@ -123,7 +152,7 @@ class ApiClient {
     }
 
     try {
-      const response = await fetch(url, { ...options, headers });
+      const response = await fetchWithTimeout(url, { ...options, headers });
 
       // Handle 401 Unauthorized token expiration
       if (response.status === 401 && !isRetry && !endpoint.includes('/auth/token/')) {
@@ -131,9 +160,10 @@ class ApiClient {
           this.isRefreshing = true;
           const newToken = await this.refreshAccessToken();
           this.isRefreshing = false;
+          // Wake every queued request: retry on success, fail on null (never leave them hanging)
+          this.onRefreshed(newToken);
 
           if (newToken) {
-            this.onRefreshed(newToken);
             return this.request<T>(endpoint, options, true);
           } else {
             throw new Error('Session expired. Please log in again.');
@@ -141,7 +171,11 @@ class ApiClient {
         } else {
           // Queue duplicate requests while refresh is in flight
           return new Promise<T>((resolve, reject) => {
-            this.addRefreshSubscriber(async () => {
+            this.addRefreshSubscriber(async newToken => {
+              if (!newToken) {
+                reject(new Error('Session expired. Please log in again.'));
+                return;
+              }
               try {
                 const res = await this.request<T>(endpoint, options, true);
                 resolve(res);
@@ -166,7 +200,7 @@ class ApiClient {
           responseData?.message ||
           (responseData && typeof responseData === 'object'
             ? Object.entries(responseData)
-                .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+                .map(([, v]) => (Array.isArray(v) ? v.join(', ') : String(v)))
                 .join('; ')
             : `Request failed with status ${response.status}`);
         const httpError: any = new Error(errorMessage);

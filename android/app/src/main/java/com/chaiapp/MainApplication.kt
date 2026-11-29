@@ -6,6 +6,7 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.facebook.react.common.assets.ReactFontManager
 
 class MainApplication : Application(), ReactApplication {
 
@@ -22,6 +23,8 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // fontFamily: 'Noto Sans' + any fontWeight (400-700) resolves to res/font/noto_sans.xml
+    ReactFontManager.getInstance().addCustomFont(this, "Noto Sans", R.font.noto_sans)
     loadReactNative(this)
   }
 }

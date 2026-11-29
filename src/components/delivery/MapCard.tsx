@@ -1,6 +1,12 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Linking } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  StyleSheet,
+  View,
+  TouchableOpacity,
+  Linking,
+} from 'react-native';
+import { Text } from '../common/AppText';
+import Icon from '../common/Icon';
 
 interface MapCardProps {
   destinationAddress?: string;
@@ -16,7 +22,8 @@ export default function MapCard({
   onPressStartNav,
 }: MapCardProps) {
   const displayAddress = destinationAddress || 'No active route';
-  const hasRoute = !!destinationAddress && destinationAddress !== 'No active route';
+  const hasRoute =
+    !!destinationAddress && destinationAddress !== 'No active route';
 
   const handleOpenGoogleMaps = () => {
     if (onPressStartNav) {
@@ -25,16 +32,23 @@ export default function MapCard({
     }
     if (!hasRoute) return;
     const query = encodeURIComponent(displayAddress);
-    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {});
+    Linking.openURL(
+      `https://www.google.com/maps/search/?api=1&query=${query}`,
+    ).catch(() => {});
   };
 
   return (
     <View style={styles.card}>
       <View style={styles.mapPreview}>
-        <Ionicons name="map" size={32} color="#059669" />
+        <Icon name="map" size={32} color="#059669" />
         {distanceKm ? (
           <View style={styles.mapBadge}>
-            <Ionicons name="navigate-circle" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Icon
+              name="navigate-circle"
+              size={16}
+              color="#FFFFFF"
+              style={{ marginRight: 4 }}
+            />
             <Text style={styles.mapBadgeText}>
               {distanceKm}
               {etaMinutes ? ` • ${etaMinutes}` : ''}
@@ -55,7 +69,12 @@ export default function MapCard({
           onPress={handleOpenGoogleMaps}
           disabled={!hasRoute}
         >
-          <Ionicons name="navigate" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+          <Icon
+            name="navigate"
+            size={18}
+            color="#FFFFFF"
+            style={{ marginRight: 6 }}
+          />
           <Text style={styles.navBtnText}>
             {hasRoute ? 'Start GPS Navigation' : 'No Active Navigation'}
           </Text>
@@ -77,7 +96,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 6,
     borderWidth: 1,
-    borderColor: '#EFECE8',
+    borderColor: '#EAEBEF',
   },
   mapPreview: {
     height: 110,

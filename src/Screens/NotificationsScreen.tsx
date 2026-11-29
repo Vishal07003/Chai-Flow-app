@@ -2,15 +2,15 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   Animated,
   PanResponder,
 } from 'react-native';
+import { Text } from '../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/common/Icon';
 import Header from '../components/common/Header';
 import { useApp, NotificationItem } from '../context/AppContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -130,7 +130,7 @@ function SwipeableNotificationCard({
           style={styles.swipeDeleteContent}
           onPress={() => onRequestDelete(item.id)}
         >
-          <Ionicons name="trash-outline" size={22} color="#FFFFFF" />
+          <Icon name="trash-outline" size={22} color="#FFFFFF" />
           <Text style={styles.swipeDeleteText}>Delete</Text>
         </TouchableOpacity>
       </View>
@@ -166,17 +166,17 @@ function SwipeableNotificationCard({
               onPress={() => onToggleSelect(item.id)}
               style={styles.checkboxTouch}
             >
-              <Ionicons
+              <Icon
                 name={isSelected ? 'checkbox' : 'square-outline'}
                 size={22}
-                color={isSelected ? '#8C331A' : '#A09489'}
+                color={isSelected ? '#0E6B2C' : '#949599'}
               />
             </TouchableOpacity>
           )}
 
           {/* Type Icon */}
           <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
-            <Ionicons name={iconName} size={20} color={iconColor} />
+            <Icon name={iconName} size={20} color={iconColor} />
           </View>
 
           {/* Details */}
@@ -196,7 +196,7 @@ function SwipeableNotificationCard({
               style={styles.singleDeleteBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="trash-outline" size={18} color="#9CA3AF" />
+              <Icon name="trash-outline" size={18} color="#9CA3AF" />
             </TouchableOpacity>
           )}
         </TouchableOpacity>
@@ -317,7 +317,7 @@ export default function NotificationsScreen() {
       {/* Top Action Controls Bar */}
       <View style={styles.controlsBar}>
         <View style={styles.countBadgeRow}>
-          <Ionicons name="notifications" size={16} color="#8C331A" />
+          <Icon name="notifications" size={16} color="#0E6B2C" />
           <Text style={styles.countTitle}>
             {notifications.length} Total Notifications
           </Text>
@@ -337,12 +337,12 @@ export default function NotificationsScreen() {
                 setOpenCardId(null);
               }}
             >
-              <Ionicons
+              <Icon
                 name={
                   isSelectionMode ? 'close' : 'checkmark-done-circle-outline'
                 }
                 size={15}
-                color={isSelectionMode ? '#FFFFFF' : '#8C331A'}
+                color={isSelectionMode ? '#FFFFFF' : '#0E6B2C'}
               />
               <Text
                 style={[
@@ -361,7 +361,7 @@ export default function NotificationsScreen() {
               style={styles.clearBtn}
               onPress={handleClearAll}
             >
-              <Ionicons name="trash-outline" size={15} color="#E11D48" />
+              <Icon name="trash-outline" size={15} color="#E11D48" />
               <Text style={styles.clearBtnText}>Clear All</Text>
             </TouchableOpacity>
           )}
@@ -376,7 +376,7 @@ export default function NotificationsScreen() {
             style={styles.selectAllBtn}
             onPress={handleSelectAll}
           >
-            <Ionicons
+            <Icon
               name={
                 selectedIds.length === notifications.length &&
                 notifications.length > 0
@@ -384,7 +384,7 @@ export default function NotificationsScreen() {
                   : 'square-outline'
               }
               size={20}
-              color="#8C331A"
+              color="#0E6B2C"
             />
             <Text style={styles.selectAllText}>
               {selectedIds.length === notifications.length
@@ -402,7 +402,7 @@ export default function NotificationsScreen() {
             onPress={handleDeleteSelected}
             disabled={selectedIds.length === 0}
           >
-            <Ionicons name="trash" size={16} color="#FFFFFF" />
+            <Icon name="trash" size={16} color="#FFFFFF" />
             <Text style={styles.deleteSelectedText}>
               Delete ({selectedIds.length})
             </Text>
@@ -413,7 +413,7 @@ export default function NotificationsScreen() {
       {/* Swipe Hint Banner */}
       {notifications.length > 0 && !isSelectionMode && (
         <View style={styles.swipeHintBar}>
-          <Ionicons name="swap-horizontal" size={14} color="#8A7E75" />
+          <Icon name="swap-horizontal" size={14} color="#7F8084" />
           <Text style={styles.swipeHintText}>
             Swipe left on any notification to reveal Delete
           </Text>
@@ -429,10 +429,10 @@ export default function NotificationsScreen() {
         {notifications.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconBg}>
-              <Ionicons
+              <Icon
                 name="notifications-off-outline"
                 size={40}
-                color="#8C331A"
+                color="#0E6B2C"
               />
             </View>
             <Text style={styles.emptyTitle}>No Notifications</Text>
@@ -496,7 +496,6 @@ const styles = StyleSheet.create({
   },
   countTitle: {
     ...typography.body,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: colors.textPrimary,
     marginLeft: spacing.xs,
@@ -508,7 +507,7 @@ const styles = StyleSheet.create({
   controlBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5EAE4',
+    backgroundColor: '#EBECF0',
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     borderRadius: radius.md,
@@ -519,7 +518,6 @@ const styles = StyleSheet.create({
   },
   controlBtnText: {
     ...typography.caption,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: colors.primary,
     marginLeft: 4,
@@ -537,7 +535,6 @@ const styles = StyleSheet.create({
   },
   clearBtnText: {
     ...typography.caption,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#E11D48',
     marginLeft: 4,
@@ -548,11 +545,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FDEBE4',
+    backgroundColor: '#E8F3E5',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#F5DCD3',
+    borderBottomColor: '#E0E1E5',
   },
   selectAllBtn: {
     flexDirection: 'row',
@@ -560,7 +557,6 @@ const styles = StyleSheet.create({
   },
   selectAllText: {
     ...typography.body,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: colors.primary,
     marginLeft: spacing.xs,
@@ -579,7 +575,6 @@ const styles = StyleSheet.create({
   deleteSelectedText: {
     color: colors.white,
     ...typography.caption,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     marginLeft: 4,
   },
@@ -590,11 +585,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 6,
-    backgroundColor: '#F5EFEA',
+    backgroundColor: '#FFFFFF',
   },
   swipeHintText: {
     ...typography.caption,
-    fontFamily: 'Inter-SemiBold',
     fontSize: 11,
     color: colors.textSecondary,
     fontWeight: '600',
@@ -618,21 +612,19 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#FDEBE4',
+    backgroundColor: '#E8F3E5',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.md,
   },
   emptyTitle: {
     ...typography.heading1,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: colors.textPrimary,
     marginBottom: spacing.xs,
   },
   emptySubtitle: {
     ...typography.body,
-    fontFamily: 'Inter-Regular',
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
@@ -666,7 +658,6 @@ const styles = StyleSheet.create({
   swipeDeleteText: {
     color: colors.white,
     ...typography.caption,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     marginTop: 3,
   },
@@ -708,20 +699,17 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...typography.heading2,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: colors.textPrimary,
   },
   timeText: {
     ...typography.caption,
-    fontFamily: 'Inter-Medium',
     fontSize: 11,
     color: colors.textMuted,
     fontWeight: '500',
   },
   cardMessage: {
     ...typography.body,
-    fontFamily: 'Inter-Regular',
     color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 16,

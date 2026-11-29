@@ -42,7 +42,7 @@ export default function InvoiceCard({
       subtitle={subtitleText}
       initials={displayInitials}
       amount={amount}
-      amountColor={isPaid ? '#059669' : '#8C331A'}
+      amountColor={isPaid ? '#059669' : '#0E6B2C'}
       badge={isPaid ? 'PAID' : overdue ? 'OVERDUE' : 'PENDING'}
       badgeBgColor={isPaid ? '#ECFDF5' : overdue ? '#FEE2E2' : '#FFFBEB'}
       badgeTextColor={isPaid ? '#059669' : overdue ? '#DC2626' : '#D97706'}

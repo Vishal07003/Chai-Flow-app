@@ -1,4 +1,4 @@
-// Chai Flow Executive Ledger Design System - Typography
+// Basant Foods Executive Ledger Design System - Typography
 
 export const fontFamilies = {
   regular: 'Inter-Regular',
@@ -12,7 +12,6 @@ export const fontFamilies = {
 export const typography = {
   // Display: 28px / 32px / 800
   display: {
-    fontFamily: fontFamilies.extraBold,
     fontSize: 28,
     lineHeight: 32,
     fontWeight: '800' as const,
@@ -20,7 +19,6 @@ export const typography = {
   },
   // Heading 1: 20px / 26px / 700
   heading1: {
-    fontFamily: fontFamilies.bold,
     fontSize: 20,
     lineHeight: 26,
     fontWeight: '700' as const,
@@ -28,7 +26,6 @@ export const typography = {
   },
   // Heading 2: 16px / 22px / 600
   heading2: {
-    fontFamily: fontFamilies.semiBold,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '600' as const,
@@ -36,7 +33,6 @@ export const typography = {
   },
   // Metric Label: 13px / 18px / 600
   metricLabel: {
-    fontFamily: fontFamilies.semiBold,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '600' as const,
@@ -44,7 +40,6 @@ export const typography = {
   },
   // Body: 14px / 20px / 400
   body: {
-    fontFamily: fontFamilies.regular,
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '400' as const,
@@ -52,7 +47,6 @@ export const typography = {
   },
   // Caption: 12px / 16px / 400
   caption: {
-    fontFamily: fontFamilies.regular,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '400' as const,
@@ -60,12 +54,29 @@ export const typography = {
   },
   // Badge: 11px / 14px / 600
   badge: {
-    fontFamily: fontFamilies.semiBold,
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '600' as const,
     letterSpacing: 0.2,
   },
+};
+
+/**
+ * Large type for low-literacy users (used by redesigned screens). Never below 16;
+ * numbers people act on (counts, money) are big. Respects the phone's font-size setting.
+ */
+export const largeType = {
+  number: { fontSize: 32, lineHeight: 38, fontWeight: '800' as const },
+  heading: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const },
+  title: { fontSize: 20, lineHeight: 26, fontWeight: '700' as const },
+  body: { fontSize: 18, lineHeight: 26, fontWeight: '500' as const },
+  label: { fontSize: 16, lineHeight: 22, fontWeight: '600' as const },
+};
+
+/** Minimum touch sizes (dp). min: any tappable thing; large: the main action on a screen. */
+export const touch = {
+  min: 56,
+  large: 72,
 };
 
 // Backward-compatible fonts export

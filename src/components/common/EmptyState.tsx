@@ -1,6 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  View,
+  StyleSheet,
+} from 'react-native';
+import { Text } from './AppText';
+import Icon from './Icon';
 import { colors, radius, typography } from '../../theme';
 
 interface EmptyStateProps {
@@ -17,7 +21,7 @@ export default function EmptyState({
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={36} color={colors.primary} />
+        <Icon name={icon} size={36} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

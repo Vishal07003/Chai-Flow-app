@@ -45,9 +45,9 @@ class NotificationService {
           const granted = await PermissionsAndroid.request(
             PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
             {
-              title: 'Chai Flow Order Notifications',
+              title: 'Basant Foods Order Notifications',
               message:
-                'Allow Chai Flow to alert you when order statuses change or deliveries are assigned.',
+                'Allow Basant Foods to alert you when order statuses change or deliveries are assigned.',
               buttonPositive: 'Allow',
               buttonNegative: 'Deny',
             },
@@ -227,7 +227,7 @@ class NotificationService {
         const title =
           remoteMessage.notification?.title ||
           remoteMessage.data?.title ||
-          'Chai Flow Update';
+          'Basant Foods Update';
         const body =
           remoteMessage.notification?.body ||
           remoteMessage.data?.body ||

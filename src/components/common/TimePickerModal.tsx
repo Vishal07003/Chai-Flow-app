@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   Modal,
   ScrollView,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text } from './AppText';
+import Icon from './Icon';
 
 interface TimePickerModalProps {
   visible: boolean;
@@ -74,7 +74,7 @@ export default function TimePickerModal({
               <Text style={styles.subtitle}>Select time in Asia/Kolkata</Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={22} color="#6B7280" />
+              <Icon name="close" size={22} color="#6B7280" />
             </TouchableOpacity>
           </View>
 
@@ -197,26 +197,26 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   subtitle: {
     fontSize: 12,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   timePreviewRow: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   timePreviewText: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     letterSpacing: 1,
   },
   selectorContainer: {
@@ -228,15 +228,15 @@ const styles = StyleSheet.create({
   column: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#F3EFEA',
+    borderColor: '#FFFFFF',
     borderRadius: 12,
     padding: 6,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   columnLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8E8278',
+    color: '#6E6F73',
     textAlign: 'center',
     marginBottom: 6,
     textTransform: 'uppercase',
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   itemPillActive: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   itemText: {
     fontSize: 14,
@@ -271,12 +271,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     backgroundColor: '#FFFFFF',
   },
   periodPillActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   periodText: {
     fontSize: 13,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
   },
   cancelBtn: {
     paddingHorizontal: 16,
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   confirmBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 10,

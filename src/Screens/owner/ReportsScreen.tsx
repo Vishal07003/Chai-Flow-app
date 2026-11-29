@@ -2,20 +2,16 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
-  Share,
   Linking,
   Modal,
-  Alert,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import Header from '../../components/common/Header';
+import Icon from '../../components/common/Icon';
 import { ReportsExportDialog } from '../../components/ReportsExportDialog';
 import { ReportsPagination } from '../../components/ReportsPagination';
 import { CalendarPickerModal, AppDatePicker } from '../../components/common';
@@ -36,8 +32,8 @@ import {
 } from '../../services/reports.service';
 import pdfService from '../../services/pdf.service';
 import { formatDateTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
+import { appAlert } from '../../components/common/Dialog';
 const REPORT_TABS: Array<{ id: ReportType; label: string; icon: string }> = [
   { id: 'overview', label: 'Overview', icon: 'stats-chart-outline' },
   { id: 'sales', label: 'Sales', icon: 'cart-outline' },
@@ -236,15 +232,15 @@ export default function ReportsScreen({ navigation }: any) {
 
     if (exportParams.filter_type === 'custom') {
       if (!exportParams.from_date) {
-        Alert.alert('Validation Error', 'Please select a From Date.');
+        appAlert('Validation Error', 'Please select a From Date.');
         return;
       }
       if (!exportParams.to_date) {
-        Alert.alert('Validation Error', 'Please select a To Date.');
+        appAlert('Validation Error', 'Please select a To Date.');
         return;
       }
       if (exportParams.from_date > exportParams.to_date) {
-        Alert.alert('Validation Error', 'From Date cannot be later than To Date.');
+        appAlert('Validation Error', 'From Date cannot be later than To Date.');
         return;
       }
     }
@@ -270,14 +266,14 @@ export default function ReportsScreen({ navigation }: any) {
     setDownloadingToPublic(true);
     try {
       const publicPath = await reportsService.saveToPublicDownloads(exportFilePath, exportFilename);
-      Alert.alert(
+      appAlert(
         'Downloaded Successfully',
         `File saved to public Downloads:\n${exportFilename}\n\nYou can access it anytime from your device File Manager.`,
         [{ text: 'OK' }]
       );
     } catch (err: any) {
       console.warn('[ReportsScreen] Save to public downloads error:', err);
-      Alert.alert(
+      appAlert(
         'Download Failed',
         err?.message || 'Could not save file to public Downloads.'
       );
@@ -293,7 +289,7 @@ export default function ReportsScreen({ navigation }: any) {
       await pdfService.openPdfFile(exportFilePath, exportTitle || 'Payment Receipt');
     } catch (err: any) {
       console.warn('[ReportsScreen] Open PDF error:', err);
-      Alert.alert('Preview Failed', err?.message || 'Could not open PDF viewer.');
+      appAlert('Preview Failed', err?.message || 'Could not open PDF viewer.');
     }
   };
 
@@ -338,7 +334,7 @@ export default function ReportsScreen({ navigation }: any) {
       }
     } catch (err: any) {
       console.warn('[ReportsScreen] Share error:', err);
-      Alert.alert(
+      appAlert(
         'Share Failed',
         err?.message || `Could not share ${exportFormat.toUpperCase()} file.`
       );
@@ -352,7 +348,7 @@ export default function ReportsScreen({ navigation }: any) {
 
   // Preserved reminder sending for overdue
   const handleSendReminder = (item: any) => {
-    const msg = `Hello ${item.customer_name}, your ChaiFlow balance of ₹${item.pending_amount || item.total_pending} is overdue. Please clear this at your earliest convenience. Thank you!`;
+    const msg = `Hello ${item.customer_name}, your Basant Foods balance of ₹${item.pending_amount || item.total_pending} is overdue. Please clear this at your earliest convenience. Thank you!`;
     const encoded = encodeURIComponent(msg);
     Linking.openURL(`whatsapp://send?text=${encoded}`).catch(() => {
       Linking.openURL(`sms:?body=${encoded}`);
@@ -370,7 +366,7 @@ export default function ReportsScreen({ navigation }: any) {
         {/* Cost Coverage Notice */}
         {isCostPartial && (
           <View style={styles.coverageNotice}>
-            <Ionicons name="information-circle-outline" size={18} color="#D97706" style={{ marginRight: 8 }} />
+            <Icon name="information-circle-outline" size={18} color="#D97706" style={{ marginRight: 8 }} />
             <Text style={styles.coverageNoticeText}>
               Historical cost coverage is <Text style={{ fontWeight: '800' }}>{overviewData.cost_coverage_status.toUpperCase()}</Text>. Profit figures reflect captured snapshots only.
             </Text>
@@ -546,7 +542,7 @@ export default function ReportsScreen({ navigation }: any) {
                 style={styles.actionBtn}
                 onPress={() => handleSharePayment(p)}
               >
-                <Ionicons name="share-social-outline" size={13} color="#8C331A" />
+                <Icon name="share-social-outline" size={13} color="#0E6B2C" />
                 <Text style={styles.actionBtnText}>Receipt</Text>
               </TouchableOpacity>
             </View>
@@ -627,7 +623,7 @@ export default function ReportsScreen({ navigation }: any) {
                   style={[styles.actionBtn, { borderColor: '#DC2626' }]}
                   onPress={() => handleSendReminder(c)}
                 >
-                  <Ionicons name="alert-circle-outline" size={13} color="#DC2626" />
+                  <Icon name="alert-circle-outline" size={13} color="#DC2626" />
                   <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>Remind</Text>
                 </TouchableOpacity>
               )}
@@ -666,11 +662,11 @@ export default function ReportsScreen({ navigation }: any) {
               <Text style={styles.itemTitle}>{p.product_name}</Text>
               <Text style={styles.itemSub}>{p.units_sold} Units Sold</Text>
               {p.cost_available ? (
-                <Text style={{ fontSize: 11, color: '#6B5E55', marginTop: 2 }}>
+                <Text style={{ fontSize: 11, color: '#5F6064', marginTop: 2 }}>
                   Cost: ₹{p.cost_value} • Margin: ₹{p.gross_margin} ({p.margin_pct}%)
                 </Text>
               ) : (
-                <Text style={{ fontSize: 11, color: '#A09489', marginTop: 2 }}>Cost Snapshot Unavailable</Text>
+                <Text style={{ fontSize: 11, color: '#949599', marginTop: 2 }}>Cost Snapshot Unavailable</Text>
               )}
             </View>
             <View style={styles.itemCardRight}>
@@ -816,7 +812,7 @@ export default function ReportsScreen({ navigation }: any) {
                 <View style={styles.itemCardLeft}>
                   <Text style={styles.itemTitle}>{d.product_name}</Text>
                   <Text style={styles.itemSub}>{d.partner_name} • Order #{d.order_id}</Text>
-                  {d.notes !== '' && <Text style={{ fontSize: 11, color: '#6B5E55' }}>Note: {d.notes}</Text>}
+                  {d.notes !== '' && <Text style={{ fontSize: 11, color: '#5F6064' }}>Note: {d.notes}</Text>}
                 </View>
                 <View style={styles.itemCardRight}>
                   <Text style={[styles.itemAmount, { color: '#DC2626' }]}>
@@ -857,7 +853,7 @@ export default function ReportsScreen({ navigation }: any) {
           <Text style={styles.boxTitle}>DISCOUNT SUMMARY</Text>
           <View style={styles.sourceRow}>
             <View style={styles.sourceItem}>
-              <Text style={[styles.sourceVal, { color: '#8C331A' }]}>
+              <Text style={[styles.sourceVal, { color: '#0E6B2C' }]}>
                 ₹{Number(discountsData.summary.total_discount_amount).toLocaleString()}
               </Text>
               <Text style={styles.sourceLbl}>Total Discounts</Text>
@@ -884,7 +880,7 @@ export default function ReportsScreen({ navigation }: any) {
               <Text style={styles.itemDate}>Subtotal: ₹{item.subtotal} • Grand: ₹{item.grand_total}</Text>
             </View>
             <View style={styles.itemCardRight}>
-              <Text style={[styles.itemAmount, { color: '#8C331A' }]}>-₹{Number(item.discount_amount).toLocaleString()}</Text>
+              <Text style={[styles.itemAmount, { color: '#0E6B2C' }]}>-₹{Number(item.discount_amount).toLocaleString()}</Text>
               <Text style={styles.itemDate}>({item.discount_pct}% Off)</Text>
             </View>
           </View>
@@ -915,7 +911,7 @@ export default function ReportsScreen({ navigation }: any) {
       <View style={styles.tabContent}>
         {isCostPartial && (
           <View style={styles.coverageNotice}>
-            <Ionicons name="alert-circle-outline" size={18} color="#D97706" style={{ marginRight: 8 }} />
+            <Icon name="alert-circle-outline" size={18} color="#D97706" style={{ marginRight: 8 }} />
             <Text style={styles.coverageNoticeText}>
               Cost coverage is {summary.cost_coverage_status.toUpperCase()} ({summary.items_with_cost_count} of {summary.total_items_count} items with snapshots). Unrecorded items are not treated as zero cost.
             </Text>
@@ -987,7 +983,7 @@ export default function ReportsScreen({ navigation }: any) {
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
           >
-            <Ionicons name="arrow-back" size={22} color="#8C331A" />
+            <Icon name="arrow-back" size={22} color="#0E6B2C" />
           </TouchableOpacity>
           <Text style={styles.topHeaderTitle}>Business Reports Dashboard</Text>
         </View>
@@ -1005,7 +1001,7 @@ export default function ReportsScreen({ navigation }: any) {
           }}
           activeOpacity={0.8}
         >
-          <Ionicons name="download-outline" size={16} color="#FFFFFF" style={{ marginRight: 5 }} />
+          <Icon name="download-outline" size={16} color="#FFFFFF" style={{ marginRight: 5 }} />
           <Text style={styles.headerExportBtnText}>Export</Text>
         </TouchableOpacity>
       </View>
@@ -1027,15 +1023,15 @@ export default function ReportsScreen({ navigation }: any) {
             activeOpacity={0.7}
           >
             <View style={styles.dropdownSelectorInner}>
-              <Ionicons name="calendar-outline" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+              <Icon name="calendar-outline" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
               <Text style={styles.dropdownSelectorText} numberOfLines={1}>
                 {FILTER_PILLS.find(p => p.id === filterType)?.label || 'Select Date Range'}
               </Text>
             </View>
-            <Ionicons
+            <Icon
               name={dateDropdownOpen ? 'chevron-up' : 'chevron-down'}
               size={16}
-              color="#8A7E75"
+              color="#7F8084"
             />
           </TouchableOpacity>
 
@@ -1069,7 +1065,7 @@ export default function ReportsScreen({ navigation }: any) {
                         {p.label}
                       </Text>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={16} color="#8C331A" />
+                        <Icon name="checkmark" size={16} color="#0E6B2C" />
                       )}
                     </TouchableOpacity>
                   );
@@ -1094,20 +1090,20 @@ export default function ReportsScreen({ navigation }: any) {
             activeOpacity={0.7}
           >
             <View style={styles.dropdownSelectorInner}>
-              <Ionicons
+              <Icon
                 name={REPORT_TABS.find(t => t.id === activeTab)?.icon || 'document-text-outline'}
                 size={15}
-                color="#8C331A"
+                color="#0E6B2C"
                 style={{ marginRight: 6 }}
               />
               <Text style={styles.dropdownSelectorText} numberOfLines={1}>
                 {REPORT_TABS.find(t => t.id === activeTab)?.label || 'Select Section'}
               </Text>
             </View>
-            <Ionicons
+            <Icon
               name={reportDropdownOpen ? 'chevron-up' : 'chevron-down'}
               size={16}
-              color="#8A7E75"
+              color="#7F8084"
             />
           </TouchableOpacity>
 
@@ -1135,10 +1131,10 @@ export default function ReportsScreen({ navigation }: any) {
                       activeOpacity={0.7}
                     >
                       <View style={styles.overlayItemLeft}>
-                        <Ionicons
+                        <Icon
                           name={t.icon}
                           size={15}
-                          color={isSelected ? '#8C331A' : '#6B5E55'}
+                          color={isSelected ? '#0E6B2C' : '#5F6064'}
                           style={{ marginRight: 8 }}
                         />
                         <Text style={[styles.overlayDropdownItemText, isSelected && styles.overlayDropdownItemTextActive]}>
@@ -1146,7 +1142,7 @@ export default function ReportsScreen({ navigation }: any) {
                         </Text>
                       </View>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={16} color="#8C331A" />
+                        <Icon name="checkmark" size={16} color="#0E6B2C" />
                       )}
                     </TouchableOpacity>
                   );
@@ -1172,17 +1168,17 @@ export default function ReportsScreen({ navigation }: any) {
       {/* Search Input for items within sub-report */}
       {activeTab !== 'overview' && (
         <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={16} color="#8A7E75" style={{ marginRight: 8 }} />
+          <Icon name="search-outline" size={16} color="#7F8084" style={{ marginRight: 8 }} />
           <TextInput
             style={styles.searchInput}
             placeholder={`Search in ${activeTab}...`}
-            placeholderTextColor="#A09489"
+            placeholderTextColor="#949599"
             value={subSearchQuery}
             onChangeText={setSubSearchQuery}
           />
           {subSearchQuery !== '' && (
             <TouchableOpacity onPress={() => setSubSearchQuery('')}>
-              <Ionicons name="close-circle" size={16} color="#8A7E75" />
+              <Icon name="close-circle" size={16} color="#7F8084" />
             </TouchableOpacity>
           )}
         </View>
@@ -1191,12 +1187,12 @@ export default function ReportsScreen({ navigation }: any) {
       {/* Main Body */}
       {loading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#8C331A" />
+          <ActivityIndicator size="large" color="#0E6B2C" />
           <Text style={styles.loadingText}>Computing {activeTab} analytics...</Text>
         </View>
       ) : errorMsg ? (
         <View style={styles.centerBox}>
-          <Ionicons name="alert-circle-outline" size={44} color="#DC2626" />
+          <Icon name="alert-circle-outline" size={44} color="#DC2626" />
           <Text style={styles.errorTitle}>Report Error</Text>
           <Text style={styles.errorSub}>{errorMsg}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadActiveReport}>
@@ -1240,7 +1236,7 @@ export default function ReportsScreen({ navigation }: any) {
                 <Text style={styles.exportModalSub}>Choose reporting period and format</Text>
               </View>
               <TouchableOpacity onPress={() => setExportModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#6B5E55" />
+                <Icon name="close" size={22} color="#5F6064" />
               </TouchableOpacity>
             </View>
 
@@ -1278,7 +1274,7 @@ export default function ReportsScreen({ navigation }: any) {
                     onPress={() => setFromCalendarVisible(true)}
                     activeOpacity={0.7}
                   >
-                    <Ionicons name="calendar-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                    <Icon name="calendar-outline" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
                     <Text
                       style={[
                         styles.datePickerInputText,
@@ -1298,7 +1294,7 @@ export default function ReportsScreen({ navigation }: any) {
                     onPress={() => setToCalendarVisible(true)}
                     activeOpacity={0.7}
                   >
-                    <Ionicons name="calendar-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                    <Icon name="calendar-outline" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
                     <Text
                       style={[
                         styles.datePickerInputText,
@@ -1321,7 +1317,7 @@ export default function ReportsScreen({ navigation }: any) {
                 onPress={() => handleExport('pdf')}
                 activeOpacity={0.8}
               >
-                <Ionicons name="document-text" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                <Icon name="document-text" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.exportActionBtnText}>Export PDF</Text>
                   <Text style={styles.exportActionBtnSub}>Formatted PDF with tables & KPIs</Text>
@@ -1333,7 +1329,7 @@ export default function ReportsScreen({ navigation }: any) {
                 onPress={() => handleExport('excel')}
                 activeOpacity={0.8}
               >
-                <Ionicons name="grid" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                <Icon name="grid" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.exportActionBtnText}>Export Excel</Text>
                   <Text style={styles.exportActionBtnSub}>Spreadsheet (.xlsx) with all data rows</Text>
@@ -1407,7 +1403,7 @@ export default function ReportsScreen({ navigation }: any) {
                 style={styles.modalApplyBtn}
                 onPress={() => {
                   if (!customFrom) {
-                    Alert.alert('Required', 'From Date is required.');
+                    appAlert('Required', 'From Date is required.');
                     return;
                   }
                   setFilterType('custom');
@@ -1451,17 +1447,17 @@ export default function ReportsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   dropdownsContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 8,
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
     zIndex: 100,
     elevation: 6,
   },
@@ -1473,7 +1469,7 @@ const styles = StyleSheet.create({
   dropdownLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
     marginBottom: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1484,14 +1480,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 9,
     minHeight: 40,
   },
   dropdownSelectorActive: {
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
   },
   dropdownSelectorInner: {
     flexDirection: 'row',
@@ -1502,7 +1498,7 @@ const styles = StyleSheet.create({
   dropdownSelectorText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
     flexShrink: 1,
   },
   overlayDropdownList: {
@@ -1512,7 +1508,7 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 12,
     overflow: 'hidden',
     zIndex: 999,
@@ -1542,10 +1538,10 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F7F3EF',
+    borderBottomColor: '#FFFFFF',
   },
   overlayDropdownItemActive: {
-    backgroundColor: '#FAF0E6',
+    backgroundColor: '#FFFFFF',
   },
   overlayItemLeft: {
     flexDirection: 'row',
@@ -1555,11 +1551,11 @@ const styles = StyleSheet.create({
   overlayDropdownItemText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#4B3E36',
+    color: '#3F4044',
   },
   overlayDropdownItemTextActive: {
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   dropdownBackdrop: {
     position: 'absolute',
@@ -1578,14 +1574,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     paddingHorizontal: 12,
     height: 38,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#2C201A',
+    color: '#212226',
     paddingVertical: 0,
   },
   tabContent: {
@@ -1601,7 +1597,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 13,
     fontWeight: '600',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   errorTitle: {
     fontSize: 16,
@@ -1611,13 +1607,13 @@ const styles = StyleSheet.create({
   },
   errorSub: {
     fontSize: 12,
-    color: '#6B5E55',
+    color: '#5F6064',
     textAlign: 'center',
     marginTop: 4,
     marginBottom: 16,
   },
   retryBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 8,
@@ -1653,9 +1649,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
-  bgBrandLight: { backgroundColor: '#FDF7F4' },
+  bgBrandLight: { backgroundColor: '#FFFFFF' },
   bgGreenLight: { backgroundColor: '#F0FDF4' },
   bgOrangeLight: { backgroundColor: '#FFFBEB' },
   bgBlueLight: { backgroundColor: '#EFF6FF' },
@@ -1663,32 +1659,32 @@ const styles = StyleSheet.create({
   deckCardLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8E8278',
+    color: '#6E6F73',
     letterSpacing: 0.5,
   },
   deckCardValue: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginTop: 4,
   },
   deckCardSub: {
     fontSize: 10.5,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 2,
   },
   metricsBox: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     padding: 12,
     marginBottom: 14,
   },
   boxTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8E8278',
+    color: '#6E6F73',
     letterSpacing: 0.6,
     marginBottom: 8,
   },
@@ -1705,11 +1701,11 @@ const styles = StyleSheet.create({
   sourceVal: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   sourceLbl: {
     fontSize: 10,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 1,
   },
   subListHeader: {
@@ -1722,7 +1718,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     padding: 12,
     marginBottom: 8,
   },
@@ -1733,16 +1729,16 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   itemSub: {
     fontSize: 11,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 2,
   },
   itemDate: {
     fontSize: 10,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   itemCardRight: {
@@ -1751,7 +1747,7 @@ const styles = StyleSheet.create({
   itemAmount: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   badge: {
     paddingHorizontal: 6,
@@ -1769,7 +1765,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1778,14 +1774,14 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginLeft: 4,
   },
   pnlStatementCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     padding: 14,
     marginBottom: 14,
   },
@@ -1796,24 +1792,24 @@ const styles = StyleSheet.create({
   },
   pnlDivider: {
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
+    borderTopColor: '#E4E5E9',
     marginTop: 4,
     paddingTop: 8,
   },
   pnlTotalDivider: {
     borderTopWidth: 2,
-    borderTopColor: '#2C201A',
+    borderTopColor: '#212226',
     marginTop: 6,
     paddingTop: 10,
   },
   pnlLabel: {
     fontSize: 13,
-    color: '#2C201A',
+    color: '#212226',
   },
   pnlVal: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   topHeader: {
     flexDirection: 'row',
@@ -1821,9 +1817,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   topHeaderLeft: {
     flexDirection: 'row',
@@ -1834,23 +1830,23 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#F7EFE9',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#EFE3D9',
+    borderColor: '#E3E4E8',
   },
   topHeaderTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#7A2E19',
+    color: '#013700',
     flexShrink: 1,
   },
   headerExportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 8,
@@ -1874,17 +1870,17 @@ const styles = StyleSheet.create({
   exportModalTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   exportModalSub: {
     fontSize: 11.5,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 2,
   },
   exportSectionLabel: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#8A7E75',
+    color: '#7F8084',
     marginBottom: 8,
     letterSpacing: 0.5,
   },
@@ -1897,18 +1893,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
   },
   exportPillActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   exportPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#2C201A',
+    color: '#212226',
   },
   exportPillTextActive: {
     color: '#FFFFFF',
@@ -1921,9 +1917,9 @@ const styles = StyleSheet.create({
   datePickerInput: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 8,
     paddingHorizontal: 10,
     height: 42,
@@ -1931,10 +1927,10 @@ const styles = StyleSheet.create({
   datePickerInputText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   datePickerPlaceholder: {
-    color: '#A09489',
+    color: '#949599',
     fontWeight: '500',
   },
   exportModalActions: {
@@ -1947,7 +1943,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   exportActionBtnPdf: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   exportActionBtnExcel: {
     backgroundColor: '#059669',
@@ -1968,9 +1964,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 60,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
+    borderTopColor: '#E4E5E9',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1986,7 +1982,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   exportBtnPdf: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   exportBtnExcel: {
     backgroundColor: '#059669',
@@ -2003,13 +1999,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     marginVertical: 12,
   },
   emptySearchText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#8A7E75',
+    color: '#7F8084',
     marginTop: 8,
   },
   modalOverlay: {
@@ -2026,29 +2022,29 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   modalSub: {
     fontSize: 11.5,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 2,
     marginBottom: 14,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
     marginBottom: 4,
   },
   dateInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 8,
     paddingHorizontal: 12,
     height: 40,
     fontSize: 13,
-    color: '#2C201A',
+    color: '#212226',
     marginBottom: 12,
   },
   modalActions: {
@@ -2062,11 +2058,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   modalCancelText: {
-    color: '#6B5E55',
+    color: '#5F6064',
     fontWeight: '600',
   },
   modalApplyBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,

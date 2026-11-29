@@ -1,4 +1,4 @@
-import { NativeModules, Platform, PermissionsAndroid, Alert } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import { API_BASE_URL } from '../constants/api.config';
 import apiClient from './api';
@@ -37,7 +37,7 @@ export const pdfService = {
   ): Promise<InvoicePdfDownloadResult> {
     const token = await apiClient.getAccessToken();
     const cleanNum = (invoiceNumber || `Invoice_${invoiceId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `ChaiFlow_${cleanNum}.pdf`;
+    const filename = `BasantFoods_${cleanNum}.pdf`;
 
     // Save in DocumentDirectoryPath for persistent accessible app storage
     const targetDir = RNFS.DocumentDirectoryPath;
@@ -102,7 +102,7 @@ export const pdfService = {
   ): Promise<InvoicePdfDownloadResult> {
     const token = await apiClient.getAccessToken();
     const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `ChaiFlow_Ledger_${cleanName}.pdf`;
+    const filename = `BasantFoods_Ledger_${cleanName}.pdf`;
 
     const targetDir = RNFS.DocumentDirectoryPath;
     const filePath = `${targetDir}/${filename}`;
@@ -161,7 +161,7 @@ export const pdfService = {
   ): Promise<{ filePath: string; filename: string; publicPath?: string }> {
     const token = await apiClient.getAccessToken();
     const cleanName = (customerName || `Customer_${customerId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `ChaiFlow_Ledger_${cleanName}.xlsx`;
+    const filename = `BasantFoods_Ledger_${cleanName}.xlsx`;
 
     const targetDir = RNFS.DocumentDirectoryPath;
     const filePath = `${targetDir}/${filename}`;
@@ -296,7 +296,7 @@ export const pdfService = {
   ): Promise<PaymentReceiptPdfDownloadResult> {
     const token = await apiClient.getAccessToken();
     const dateStr = (receivedDate ? receivedDate.slice(0, 10) : new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
-    const filename = `ChaiFlow_Receipt_${paymentId}_${dateStr}.pdf`;
+    const filename = `BasantFoods_Receipt_${paymentId}_${dateStr}.pdf`;
 
     const targetDir = RNFS.DocumentDirectoryPath;
     const filePath = `${targetDir}/${filename}`;
@@ -376,7 +376,7 @@ export const pdfService = {
   ): Promise<{ filePath: string; filename: string; publicPath?: string }> {
     const token = await apiClient.getAccessToken();
     const cleanNum = (invoiceNumber || `Invoice_${invoiceId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `ChaiFlow_Monthly_${cleanNum}.xlsx`;
+    const filename = `BasantFoods_Monthly_${cleanNum}.xlsx`;
 
     const targetDir = RNFS.DocumentDirectoryPath;
     const filePath = `${targetDir}/${filename}`;

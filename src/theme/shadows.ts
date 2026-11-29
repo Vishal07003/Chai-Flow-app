@@ -1,11 +1,11 @@
-// Chai Flow Executive Ledger Design System - Shadows with Chai Warmth
+// Basant Foods Executive Ledger Design System - Shadows with Chai Warmth
 import { Platform } from 'react-native';
 
 export const shadows = {
   sm: {
     ...Platform.select({
       ios: {
-        shadowColor: '#8C331A',
+        shadowColor: '#0E6B2C',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.08,
         shadowRadius: 2,
@@ -18,7 +18,7 @@ export const shadows = {
   md: {
     ...Platform.select({
       ios: {
-        shadowColor: '#8C331A',
+        shadowColor: '#0E6B2C',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.12,
         shadowRadius: 4,
@@ -31,7 +31,7 @@ export const shadows = {
   lg: {
     ...Platform.select({
       ios: {
-        shadowColor: '#8C331A',
+        shadowColor: '#0E6B2C',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.18,
         shadowRadius: 8,

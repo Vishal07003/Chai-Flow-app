@@ -1,6 +1,6 @@
 /**
  * Storage Utility Module
- * Chai Flow App
+ * Basant Foods App
  *
  * Provides type-safe wrapper functions around AsyncStorage
  * with predefined keys, error handling, and batch operations.

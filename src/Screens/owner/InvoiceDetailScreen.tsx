@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   Linking,
-  ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { Header, CustomDialog } from '../../components/common';
 import { CollectPaymentModal, ReversePaymentModal, type CollectPaymentFormData } from '../../components/payment';
 import { useApp, InvoiceItem } from '../../context/AppContext';
@@ -20,7 +19,6 @@ import billingService, {
   MonthlyInvoiceBreakdown,
 } from '../../services/billing.service';
 import { BillReviewModal } from '../../components/billing/BillReviewModal';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 import AppToast from '../../utils/toast';
 import { formatDateTime } from '../../utils/helpers';
 
@@ -423,7 +421,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                   onPress={() => setIsEditBillVisible(true)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="create-outline" size={15} color="#8C331A" style={{ marginRight: 4 }} />
+                  <Icon name="create-outline" size={15} color="#0E6B2C" style={{ marginRight: 4 }} />
                   <Text style={styles.editBillBtnText}>Edit Invoice</Text>
                 </TouchableOpacity>
               )}
@@ -434,7 +432,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                   onPress={() => setIsCollectPaymentVisible(true)}
                   activeOpacity={0.85}
                 >
-                  <Ionicons name="cash-outline" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
+                  <Icon name="cash-outline" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
                   <Text style={styles.recordPaymentBtnText}>Record Payment</Text>
                 </TouchableOpacity>
               )}
@@ -448,7 +446,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                 onPress={handleDownloadPdf}
                 disabled={isPdfLoading}
               >
-                <Ionicons name="download-outline" size={15} color="#8C331A" />
+                <Icon name="download-outline" size={15} color="#0E6B2C" />
                 <Text style={styles.pdfBtnText}>Download PDF</Text>
               </TouchableOpacity>
 
@@ -458,7 +456,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                 onPress={handleSharePdf}
                 disabled={isPdfLoading}
               >
-                <Ionicons name="share-social-outline" size={15} color="#8C331A" />
+                <Icon name="share-social-outline" size={15} color="#0E6B2C" />
                 <Text style={styles.pdfBtnText}>Share Invoice</Text>
               </TouchableOpacity>
 
@@ -469,7 +467,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                   onPress={handleExportExcel}
                   disabled={isExcelLoading}
                 >
-                  <Ionicons name="document-text-outline" size={15} color="#059669" />
+                  <Icon name="document-text-outline" size={15} color="#059669" />
                   <Text style={[styles.pdfBtnText, { color: '#059669' }]}>Excel</Text>
                 </TouchableOpacity>
               )}
@@ -507,7 +505,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={styles.sectionTitleLabel}>CUSTOMER DETAILS</Text>
-                <Ionicons name="chevron-forward" size={13} color="#8C331A" style={{ marginLeft: 3 }} />
+                <Icon name="chevron-forward" size={13} color="#0E6B2C" style={{ marginLeft: 3 }} />
               </View>
               <Text style={styles.customerName}>{currentOrder.name}</Text>
               {Boolean(currentOrder.customerPhone) && (
@@ -524,7 +522,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                 style={styles.callBtn}
                 onPress={handleCallCustomer}
               >
-                <Ionicons name="call" size={14} color="#FFFFFF" />
+                <Icon name="call" size={14} color="#FFFFFF" />
                 <Text style={styles.callBtnText}>Call</Text>
               </TouchableOpacity>
             )}
@@ -538,7 +536,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
             {monthlyBreakdown.dates.map((dateBlock, dIdx) => (
               <View key={dateBlock.date || dIdx} style={styles.dateBlockCard}>
                 <View style={styles.dateBlockHeader}>
-                  <Ionicons name="calendar-outline" size={14} color="#8C331A" style={{ marginRight: 6 }} />
+                  <Icon name="calendar-outline" size={14} color="#0E6B2C" style={{ marginRight: 6 }} />
                   <Text style={styles.dateBlockTitle}>{dateBlock.date_str}</Text>
                 </View>
 
@@ -619,7 +617,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
 
           <View style={[styles.calcRow, { borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 6, marginTop: 4 }]}>
             <Text style={[styles.calcLabel, { fontWeight: '800', color: '#111827' }]}>Final Bill Amount</Text>
-            <Text style={[styles.calcVal, { fontWeight: '900', color: '#8C331A' }]}>
+            <Text style={[styles.calcVal, { fontWeight: '900', color: '#0E6B2C' }]}>
               ₹{billTotalNum.toLocaleString('en-IN')}
             </Text>
           </View>
@@ -646,7 +644,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
           (rawInvoiceData?.payments && rawInvoiceData.payments.length > 0)) && (
           <View style={styles.sectionCard}>
             <View style={styles.sectionTitleRow}>
-              <Ionicons name="receipt-outline" size={15} color="#8C331A" style={{ marginRight: 5 }} />
+              <Icon name="receipt-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
               <Text style={styles.sectionTitleLabel}>PAYMENT HISTORY</Text>
             </View>
 
@@ -709,7 +707,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                           }}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Ionicons name="arrow-undo-outline" size={13} color="#DC2626" />
+                          <Icon name="arrow-undo-outline" size={13} color="#DC2626" />
                           <Text style={styles.reverseActionBtnText}>Reverse</Text>
                         </TouchableOpacity>
                       )}
@@ -776,7 +774,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                           }}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Ionicons name="arrow-undo-outline" size={13} color="#DC2626" />
+                          <Icon name="arrow-undo-outline" size={13} color="#DC2626" />
                           <Text style={styles.reverseActionBtnText}>Reverse</Text>
                         </TouchableOpacity>
                       )}
@@ -792,7 +790,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
         {rawInvoiceData?.audit_logs && rawInvoiceData.audit_logs.length > 0 && (
           <View style={styles.sectionCard}>
             <View style={styles.auditHeaderRow}>
-              <Ionicons name="time" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+              <Icon name="time" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
               <Text style={styles.sectionTitleLabel}>BILL AUDIT HISTORY</Text>
             </View>
             <Text style={styles.auditSubtitle}>
@@ -812,7 +810,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
 
                   <View style={styles.auditTotalChangeRow}>
                     <Text style={styles.auditPrevTotal}>₹{log.previous_total}</Text>
-                    <Ionicons name="arrow-forward" size={12} color="#8C331A" style={{ marginHorizontal: 6 }} />
+                    <Icon name="arrow-forward" size={12} color="#0E6B2C" style={{ marginHorizontal: 6 }} />
                     <Text style={styles.auditNextTotal}>₹{log.updated_total}</Text>
                   </View>
 
@@ -901,7 +899,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     padding: 16,
@@ -913,7 +911,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -929,7 +927,7 @@ const styles = StyleSheet.create({
   summaryCardSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8A7A70',
+    color: '#7C7D81',
     letterSpacing: 0.5,
   },
   invoiceNumberHeading: {
@@ -968,25 +966,25 @@ const styles = StyleSheet.create({
   },
   summaryMetricsGrid: {
     flexDirection: 'row',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: '#F0EBE5',
+    borderColor: '#EAEBEF',
     marginBottom: 14,
   },
   summaryMetricCol: {
     flex: 1,
     alignItems: 'center',
     borderRightWidth: 1,
-    borderRightColor: '#EAE3DC',
+    borderRightColor: '#E2E3E7',
     paddingHorizontal: 4,
   },
   summaryMetricLabel: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#8A7A70',
+    color: '#7C7D81',
     letterSpacing: 0.3,
     marginBottom: 4,
     textAlign: 'center',
@@ -1012,14 +1010,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   editBillBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   recordPaymentBtn: {
     flex: 1.3,
@@ -1047,9 +1045,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     gap: 4,
   },
   pdfBtnDisabled: {
@@ -1058,11 +1056,11 @@ const styles = StyleSheet.create({
   pdfBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   pdfLoadingText: {
     fontSize: 11,
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '600',
     marginTop: 8,
     textAlign: 'center',
@@ -1073,7 +1071,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -1093,24 +1091,24 @@ const styles = StyleSheet.create({
   sectionTitleLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8A7A70',
+    color: '#7C7D81',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
   customerName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#2A201A',
+    color: '#202125',
   },
   customerAddress: {
     fontSize: 11,
-    color: '#8A7A70',
+    color: '#7C7D81',
     marginTop: 2,
   },
   callBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
@@ -1122,25 +1120,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dateBlockCard: {
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   dateBlockHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#E8D7CE',
+    borderBottomColor: '#D9DADE',
     paddingBottom: 6,
     marginBottom: 8,
   },
   dateBlockTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   orderBreakdownRow: {
     marginBottom: 8,
@@ -1191,19 +1189,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#E8D7CE',
+    borderTopColor: '#D9DADE',
     paddingTop: 6,
     marginTop: 4,
   },
   dailySubtotalLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   dailySubtotalValue: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   itemRow: {
     flexDirection: 'row',
@@ -1219,17 +1217,17 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2A201A',
+    color: '#202125',
   },
   itemQtyPrice: {
     fontSize: 11,
-    color: '#8A7A70',
+    color: '#7C7D81',
     marginTop: 2,
   },
   itemTotal: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#2A201A',
+    color: '#202125',
   },
   calcRow: {
     flexDirection: 'row',
@@ -1276,7 +1274,7 @@ const styles = StyleSheet.create({
   },
   paymentHistoryDate: {
     fontSize: 10,
-    color: '#8A7A70',
+    color: '#7C7D81',
     marginTop: 2,
   },
   allocationPill: {
@@ -1285,9 +1283,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   allocationPillActive: {
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   allocationPillReversed: {
     backgroundColor: '#FEF2F2',
@@ -1299,7 +1297,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   allocationTextActive: {
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   allocationTextReversed: {
     color: '#DC2626',
@@ -1340,17 +1338,17 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     marginTop: 5,
     marginRight: 8,
   },
   auditLogContent: {
     flex: 1,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   auditLogTop: {
     flexDirection: 'row',
@@ -1360,7 +1358,7 @@ const styles = StyleSheet.create({
   auditLogUser: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   auditLogTime: {
     fontSize: 10,

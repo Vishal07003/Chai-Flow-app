@@ -1,192 +1,133 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from '../common/AppText';
+import Icon from '../common/Icon';
+import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../../context/AppContext';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { colors } from '../../theme';
 
-interface DeliveryHeaderProps {
+interface ScreenHeaderProps {
   title?: string;
+  subtitle?: string;
   showBack?: boolean;
-  iconName?: string;
+  /** Hide the notification bell (e.g. on the notifications screen itself). */
+  hideBell?: boolean;
 }
 
-export default function DeliveryHeader({
-  title = 'Delivery Dashboard',
+/**
+ * Partner app header. Tab screens: large left-aligned title + small subtitle.
+ * Pushed screens (showBack): compact bar with back arrow and title.
+ */
+export default function ScreenHeader({
+  title = '',
+  subtitle,
   showBack = false,
-  iconName,
-}: DeliveryHeaderProps) {
+  hideBell = false,
+}: ScreenHeaderProps) {
   const navigation = useNavigation<any>();
-  const { userProfile, openDrawer, unreadNotificationsCount } = useApp();
+  const { unreadNotificationsCount } = useApp();
 
-  const handleOpenMenu = () => {
-    try {
-      navigation.dispatch(DrawerActions.openDrawer());
-    } catch (e) {
-      openDrawer();
-    }
-  };
+  const bell = hideBell ? null : (
+    <TouchableOpacity
+      style={styles.iconButton}
+      onPress={() => navigation.navigate('Notifications')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Notifications"
+    >
+      <Icon name="notifications-outline" size={26} color={colors.textPrimary} />
+      {unreadNotificationsCount > 0 ? <View style={styles.dot} /> : null}
+    </TouchableOpacity>
+  );
+
+  if (showBack) {
+    return (
+      <View style={styles.compact}>
+        <TouchableOpacity
+          style={[styles.iconButton, styles.back]}
+          onPress={() => navigation.goBack()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Icon name="arrow-back" size={26} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={styles.compactTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {bell}
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.headerContainer}>
-      <View style={styles.leftRow}>
-        {showBack ? (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.iconBtn}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.avatarBtn}
-            onPress={handleOpenMenu}
-          >
-            {userProfile?.avatarUrl ? (
-              <Image
-                source={{ uri: userProfile.avatarUrl }}
-                style={styles.avatarImg}
-              />
-            ) : (
-              <View style={styles.avatarFallback}>
-                <Ionicons name="person" size={18} color="#FFFFFF" />
-              </View>
-            )}
-          </TouchableOpacity>
-        )}
-
-        <View style={styles.titleBox}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {iconName && (
-              <Ionicons name={iconName} size={16} color="#8C331A" style={{ marginRight: 6 }} />
-            )}
-            <Text style={styles.titleText}>{title}</Text>
-          </View>
-          <View style={styles.subtitleRow}>
-            <View style={styles.greenDot} />
-            <Text style={styles.subtitleText}>Delivery Partner Active</Text>
-          </View>
-        </View>
+    <View style={styles.large}>
+      <View style={styles.flex}>
+        <Text style={styles.largeTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
-
-      <View style={styles.rightRow}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.iconBtn, { marginRight: 8 }]}
-          onPress={() => navigation.navigate('Notifications')}
-        >
-          <Ionicons name="notifications-outline" size={22} color="#111827" />
-          {unreadNotificationsCount > 0 && (
-            <View style={styles.notifBadge}>
-              <Text style={styles.notifText}>{unreadNotificationsCount}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-
-        {!showBack && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.iconBtn}
-            onPress={handleOpenMenu}
-          >
-            <Ionicons name="menu" size={24} color="#111827" />
-          </TouchableOpacity>
-        )}
-      </View>
+      {bell}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerContainer: {
-    height: 64,
-    backgroundColor: '#FFFFFF',
+  flex: { flex: 1 },
+  large: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8EDF2',
+    alignItems: 'flex-end',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    backgroundColor: colors.white,
   },
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  largeTitle: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: colors.textPrimary,
   },
-  avatarBtn: {
-    marginRight: 12,
-  },
-  avatarImg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#8C331A',
-  },
-  avatarFallback: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#8C331A',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  titleBox: {
-    justifyContent: 'center',
-  },
-  titleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#253247',
-  },
-  subtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  subtitle: {
     marginTop: 2,
+    fontSize: 16,
+    color: colors.textSecondary,
   },
-  greenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#059669',
-    marginRight: 5,
-  },
-  subtitleText: {
-    fontSize: 11,
-    color: '#718096',
-    fontWeight: '600',
-  },
-  rightRow: {
+  compact: {
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 12,
+    backgroundColor: colors.white,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F7F8FA',
-    justifyContent: 'center',
+  compactTitle: {
+    flex: 1,
+    fontSize: 19,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  iconButton: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E8EDF2',
-    position: 'relative',
+    justifyContent: 'center',
   },
-  notifBadge: {
+  back: {
+    marginRight: 4,
+  },
+  dot: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#EF4444',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3,
-  },
-  notifText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
+    top: 11,
+    right: 12,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: colors.danger,
+    borderWidth: 1.5,
+    borderColor: colors.white,
   },
 });

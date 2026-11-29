@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, typography, radius, spacing, shadows } from '../theme';
+import {
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+} from 'react-native';
+import { Text } from './common/AppText';
+import Icon from './common/Icon';
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 30] as const;
 export type PageSizeOption = (typeof PAGE_SIZE_OPTIONS)[number];
@@ -91,10 +96,10 @@ export function ReportsPagination({
               activeOpacity={0.7}
             >
               <Text style={styles.pageSizeValText}>{effectivePageSize}</Text>
-              <Ionicons
+              <Icon
                 name={dropdownOpen ? 'chevron-down' : 'chevron-up'}
                 size={13}
-                color="#6B5E55"
+                color="#5F6064"
                 style={{ marginLeft: 3 }}
               />
             </TouchableOpacity>
@@ -115,7 +120,7 @@ export function ReportsPagination({
                         {opt}
                       </Text>
                       {isSelected && (
-                        <Ionicons name="checkmark" size={13} color="#8C331A" style={{ marginLeft: 4 }} />
+                        <Icon name="checkmark" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
                       )}
                     </TouchableOpacity>
                   );
@@ -141,10 +146,10 @@ export function ReportsPagination({
             disabled={isFirstPage}
             activeOpacity={0.7}
           >
-            <Ionicons
+            <Icon
               name="chevron-back"
               size={14}
-              color={isFirstPage ? '#C7BEB5' : '#8C331A'}
+              color={isFirstPage ? '#BEBFC3' : '#0E6B2C'}
               style={{ marginRight: 2 }}
             />
             <Text style={[styles.navBtnText, isFirstPage && styles.navBtnTextDisabled]}>
@@ -183,10 +188,10 @@ export function ReportsPagination({
             <Text style={[styles.navBtnText, isLastPage && styles.navBtnTextDisabled]}>
               Next
             </Text>
-            <Ionicons
+            <Icon
               name="chevron-forward"
               size={14}
-              color={isLastPage ? '#C7BEB5' : '#8C331A'}
+              color={isLastPage ? '#BEBFC3' : '#0E6B2C'}
               style={{ marginLeft: 2 }}
             />
           </TouchableOpacity>
@@ -202,7 +207,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
+    borderTopColor: '#E4E5E9',
     width: '100%',
     paddingHorizontal: 22, // 20–24dp horizontal screen-side spacing
     zIndex: 100,
@@ -222,7 +227,7 @@ const styles = StyleSheet.create({
   },
   pageSizeLabel: {
     fontSize: 12,
-    color: '#6B5E55',
+    color: '#5F6064',
     fontWeight: '500',
     marginRight: 6,
   },
@@ -236,7 +241,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D4C9BF',
+    borderColor: '#C9CACE',
     borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -244,13 +249,13 @@ const styles = StyleSheet.create({
     height: 30,
   },
   pageSizeBtnOpen: {
-    borderColor: '#8C331A',
-    backgroundColor: '#FAF5F2',
+    borderColor: '#0E6B2C',
+    backgroundColor: '#FFFFFF',
   },
   pageSizeValText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   floatingDropdownUpward: {
     position: 'absolute',
@@ -260,7 +265,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#D4C9BF',
+    borderColor: '#C9CACE',
     paddingVertical: 3,
     zIndex: 999,
     ...Platform.select({
@@ -283,25 +288,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   floatingOptionSelected: {
-    backgroundColor: '#F5ECE5',
+    backgroundColor: '#ECEDF1',
   },
   floatingOptionText: {
     fontSize: 12.5,
     fontWeight: '500',
-    color: '#2C201A',
+    color: '#212226',
   },
   floatingOptionTextSelected: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '700',
   },
   infoText: {
     fontSize: 12,
-    color: '#6B5E55',
+    color: '#5F6064',
     fontWeight: '500',
   },
   infoHighlight: {
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   centeredPaginationRow: {
     flexDirection: 'row',
@@ -319,19 +324,19 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D4C9BF',
+    borderColor: '#C9CACE',
   },
   navBtnDisabled: {
-    backgroundColor: '#F7F3EE',
-    borderColor: '#EFEAE4',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E4E5E9',
   },
   navBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   navBtnTextDisabled: {
-    color: '#C7BEB5',
+    color: '#BEBFC3',
   },
   pageNumbersGroup: {
     flexDirection: 'row',
@@ -345,18 +350,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2D9CE',
+    borderColor: '#D8D9DD',
     justifyContent: 'center',
     alignItems: 'center',
   },
   pageBtnActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   pageBtnText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#52433B',
+    color: '#45464A',
   },
   pageBtnTextActive: {
     fontWeight: '800',

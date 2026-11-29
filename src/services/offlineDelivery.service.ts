@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus } from 'react-native';
-import deliveryService, { BackendDelivery } from './delivery.service';
+import deliveryService, { BackendDelivery, PaginatedResponse } from './delivery.service';
 import apiClient from './api';
-import { STORAGE_KEYS, API_BASE_URL } from '../constants/api.config';
+import { STORAGE_KEYS } from '../constants/api.config';
 
 export type OfflineActionType =
   | 'ACCEPT_TASK'
@@ -37,7 +37,27 @@ export interface QueuedDeliveryAction {
 }
 
 const OFFLINE_ACTIONS_STORAGE_KEY = '@chaiflow_delivery_offline_actions';
+export const DELIVERY_CACHE_STORAGE_KEY = '@chaiflow_delivery_cache';
 const MAX_RETRIES = 5;
+
+/** Status a queued action will put the delivery in once synced (shown in the UI meanwhile). */
+const ACTION_RESULT_STATUS: Record<OfflineActionType, BackendDelivery['status']> = {
+  ACCEPT_TASK: 'accepted',
+  PICKUP: 'picked_up',
+  ON_THE_WAY: 'on_the_way',
+  SUBMIT_QUANTITIES: 'delivered',
+  FAIL_DELIVERY: 'failed',
+};
+
+export type DeliveryWithSync = BackendDelivery & { pendingSync?: boolean };
+type DeliveryList = DeliveryWithSync[] | PaginatedResponse<DeliveryWithSync>;
+interface DeliveryCache {
+  list?: DeliveryList;
+  byId: Record<string, DeliveryWithSync>;
+}
+
+const isActive = (a: QueuedDeliveryAction) =>
+  a.syncStatus === 'PENDING_SYNC' || a.syncStatus === 'SYNCING';
 
 // Listeners for UI notification on sync state change
 type SyncListener = (queue: QueuedDeliveryAction[]) => void;
@@ -45,6 +65,8 @@ const syncListeners: Set<SyncListener> = new Set();
 
 class OfflineDeliveryService {
   private isSyncing = false;
+  /** True after the last request failed for lack of network; cleared by the next success. */
+  isOffline = false;
   private appStateSubscription: any = null;
   private syncIntervalTimer: any = null;
 
@@ -73,7 +95,7 @@ class OfflineDeliveryService {
       // Periodic check if there are pending actions in queue
       this.syncIntervalTimer = setInterval(() => {
         this.getQueue().then(queue => {
-          const pending = queue.filter(a => a.syncStatus === 'PENDING_SYNC');
+          const pending = queue.filter(isActive);
           if (pending.length > 0 && !this.isSyncing) {
             this.syncQueue().catch(() => {});
           }
@@ -90,6 +112,7 @@ class OfflineDeliveryService {
    */
   isNetworkOutageError(error: any): boolean {
     if (!error) return false;
+    if (error.code === 'TIMEOUT' || error.code === 'TIMEOUT_UNKNOWN_RESULT') return true;
     const status = error.status || error.statusCode || error.response?.status;
     // Explicit HTTP responses from the backend mean the device IS online and reaching the server
     if (typeof status === 'number' && status >= 400 && status < 600) {
@@ -120,6 +143,12 @@ class OfflineDeliveryService {
   subscribe(listener: SyncListener): () => void {
     syncListeners.add(listener);
     return () => syncListeners.delete(listener);
+  }
+
+  private setOffline(offline: boolean) {
+    if (this.isOffline === offline) return;
+    this.isOffline = offline;
+    this.getQueue().then(q => this.notify(q));
   }
 
   private notify(queue: QueuedDeliveryAction[]) {
@@ -294,6 +323,10 @@ class OfflineDeliveryService {
     } catch {}
 
     const currentPartnerId = await this.getCurrentPartnerId();
+    // Logged out: nothing can sync. Keep the queue so the partner's work is sent after they log back in.
+    if (!currentPartnerId || !(await apiClient.getAccessToken())) {
+      return { processed: 0, succeeded: 0, failed: 0, skipped: 0 };
+    }
 
     this.isSyncing = true;
     let processed = 0;
@@ -315,17 +348,13 @@ class OfflineDeliveryService {
       for (let i = 0; i < queue.length; i++) {
         const item = queue[i];
 
-        // 1. Skip already synced items
-        if (item.syncStatus === 'SYNCED') continue;
+        // 1. Only pending work (SYNCING = interrupted by an app kill). Review/failed items wait for a manual retry.
+        if (!isActive(item)) continue;
 
         // 2. Partner Isolation Security Rule:
         // Validate with robust profile matching
         if (!this.isPartnerMatch(item.partnerId, currentPartnerId, userProfileRaw)) {
-          console.warn(
-            `[OfflineDeliveryService] Action owner #${item.partnerId} does not match current user #${currentPartnerId}. Quarantining as NEEDS_REVIEW.`
-          );
-          item.syncStatus = 'NEEDS_REVIEW';
-          item.errorMessage = 'Action belongs to a different user session.';
+          // Another partner's work on a shared phone: leave it queued until that partner logs in again.
           skipped++;
           continue;
         }
@@ -458,6 +487,13 @@ class OfflineDeliveryService {
           }
         } catch (execErr: any) {
           console.log(`[OfflineDeliveryService] Error executing action ${item.actionId}:`, execErr);
+          // Being offline is not the action's fault: only real server rejections use up retries.
+          if (this.isNetworkOutageError(execErr)) {
+            item.syncStatus = 'PENDING_SYNC';
+            failed++;
+            this.setOffline(true);
+            break;
+          }
           item.retryCount += 1;
 
           // Differentiate network error vs 4xx validation rejection
@@ -496,6 +532,8 @@ class OfflineDeliveryService {
         }
       }
 
+      if (succeeded > 0) this.setOffline(false);
+
       // Clean up successfully synced actions to keep storage lightweight
       const remainingQueue = queue.filter(item => item.syncStatus !== 'SYNCED');
       await this.saveQueue(remainingQueue);
@@ -506,18 +544,108 @@ class OfflineDeliveryService {
     }
   }
 
+  /** Number of actions on this phone still waiting to reach the server. */
+  async getPendingCount(): Promise<number> {
+    const queue = await this.getQueue();
+    return queue.filter(isActive).length;
+  }
+
   /**
-   * Reset / clear queue for current user (or all) upon explicit logout
-   * Ensures no cross-user replay attacks
+   * Run a delivery action online; if there is no network, save it on the phone and
+   * send it later. Server rejections (4xx/5xx) still throw so the user sees them.
    */
-  async clearQueueOnLogout(): Promise<void> {
+  async runOrQueue<T>(
+    deliveryId: number | string,
+    actionType: OfflineActionType,
+    payload: OfflineActionPayload,
+    online: () => Promise<T>,
+  ): Promise<{ queued: false; result: T } | { queued: true }> {
     try {
-      await AsyncStorage.removeItem(OFFLINE_ACTIONS_STORAGE_KEY);
-      this.notify([]);
-      console.log('[OfflineDeliveryService] Offline queue safely cleared on logout.');
+      const result = await online();
+      this.setOffline(false);
+      return { queued: false, result };
     } catch (err) {
-      console.log('[OfflineDeliveryService] Error clearing queue on logout:', err);
+      if (!this.isNetworkOutageError(err)) throw err;
+      this.setOffline(true);
+      await this.enqueueAction(deliveryId, actionType, payload);
+      return { queued: true };
     }
+  }
+
+  /* ---------- Offline read cache (so the day's list opens without internet) ---------- */
+
+  private async readCache(): Promise<DeliveryCache> {
+    try {
+      const raw = await AsyncStorage.getItem(DELIVERY_CACHE_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { byId: {} };
+    } catch {
+      return { byId: {} };
+    }
+  }
+
+  private async writeCache(update: (c: DeliveryCache) => void): Promise<void> {
+    try {
+      const cache = await this.readCache();
+      update(cache);
+      await AsyncStorage.setItem(DELIVERY_CACHE_STORAGE_KEY, JSON.stringify(cache));
+    } catch (err) {
+      console.log('[OfflineDeliveryService] Failed to write cache:', err);
+    }
+  }
+
+  /** Overlay queued (not yet synced) actions so the UI shows what the partner already did. */
+  private async applyPending<D extends BackendDelivery>(d: D): Promise<D & { pendingSync?: boolean }> {
+    const queue = (await this.getQueue()).filter(isActive);
+    const mine = queue.filter(a => String(a.deliveryId) === String(d.id));
+    if (mine.length === 0) return d;
+    const last = mine[mine.length - 1];
+    return { ...d, status: ACTION_RESULT_STATUS[last.actionType], pendingSync: true };
+  }
+
+  private async applyPendingList(list: DeliveryList): Promise<DeliveryList> {
+    if (Array.isArray(list)) return Promise.all(list.map(d => this.applyPending(d)));
+    return { ...list, results: await Promise.all(list.results.map(d => this.applyPending(d))) };
+  }
+
+  /** Today's deliveries list: live when possible, last saved copy when offline. */
+  async getDeliveries(): Promise<DeliveryList> {
+    try {
+      const live = await deliveryService.getDeliveries();
+      this.setOffline(false);
+      await this.writeCache(c => {
+        c.list = live;
+        (Array.isArray(live) ? live : live.results).forEach(d => (c.byId[String(d.id)] = d));
+      });
+      return this.applyPendingList(live);
+    } catch (err) {
+      if (!this.isNetworkOutageError(err)) throw err;
+      this.setOffline(true);
+      const cached = (await this.readCache()).list;
+      if (!cached) throw err;
+      return this.applyPendingList(cached);
+    }
+  }
+
+  async getDeliveryById(id: number | string): Promise<DeliveryWithSync> {
+    try {
+      const live = await deliveryService.getDeliveryById(id);
+      this.setOffline(false);
+      await this.writeCache(c => {
+        c.byId[String(id)] = live;
+      });
+      return this.applyPending(live);
+    } catch (err) {
+      if (!this.isNetworkOutageError(err)) throw err;
+      this.setOffline(true);
+      const cached = (await this.readCache()).byId[String(id)];
+      if (!cached) throw err;
+      return this.applyPending(cached);
+    }
+  }
+
+  /** Remove cached delivery data (customer names, addresses) on logout. The action queue is kept. */
+  async clearCache(): Promise<void> {
+    await AsyncStorage.removeItem(DELIVERY_CACHE_STORAGE_KEY).catch(() => {});
   }
 
   /**

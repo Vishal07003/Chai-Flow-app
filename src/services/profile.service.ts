@@ -8,7 +8,7 @@ export const profileService = {
       role: 'Network Owner',
       phone: '+91 1234567899',
       email: 'arjun@chaiflow.in',
-      businessName: 'ChaiFlow Beverages',
+      businessName: 'Basant Foods',
       address: 'Shop 14, Kirti Nagar, New Delhi',
       avatarUrl:
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',

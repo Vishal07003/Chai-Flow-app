@@ -5,6 +5,7 @@ export interface OrderItemDetail {
   id: number;
   product: number;
   product_name?: string;
+  product_name_hi?: string;
   product_details?: BackendProduct;
   quantity: number;
   ordered_quantity?: number;
@@ -20,12 +21,14 @@ export interface BackendOrder {
   customer: number;
   customer_profile?: number | null;
   customer_name: string;
+  customer_name_hi?: string;
   customer_phone?: string;
   company?: number | null;
   company_name?: string | null;
   status: 'pending' | 'accepted' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled';
   total_amount: string;
   delivery_address: string;
+  delivery_address_hi?: string;
   delivery_date?: string | null;
   delivery_time?: string | null;
   scheduled_delivery_date?: string | null;

@@ -1,5 +1,10 @@
 import React from 'react';
-import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
+import {
+  View,
+  ActivityIndicator,
+  StyleSheet,
+} from 'react-native';
+import { Text } from './AppText';
 
 interface LoaderProps {
   message?: string;
@@ -10,7 +15,7 @@ interface LoaderProps {
 export default function Loader({
   message = 'Loading...',
   size = 'large',
-  color = '#8C331A',
+  color = '#0E6B2C',
 }: LoaderProps) {
   return (
     <View style={styles.container}>

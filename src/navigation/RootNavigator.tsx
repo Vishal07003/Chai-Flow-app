@@ -11,7 +11,7 @@ export default function RootNavigator() {
   if (isAuthLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#8C331A" />
+        <ActivityIndicator size="large" color="#0E6B2C" />
       </View>
     );
   }
@@ -26,7 +26,7 @@ export default function RootNavigator() {
 const styles = StyleSheet.create({
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },

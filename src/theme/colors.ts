@@ -1,54 +1,63 @@
-// Chai Flow Theme Tokens - Authentic Brown / Chai Design System
+// Basant Foods Theme Tokens - colours taken from the Basant Foods logo
+// green = wordmark & shield, gold = frame & wheat, red = 'FOODS' ribbon, cream = plate/ribbon text
 
 export const colors = {
-  // Primary Chai / Brown Brand Identity (Single Source of Truth)
-  primary: '#8C331A',
-  primaryLight: '#B74A21',
-  primaryDark: '#662210',
-  primaryBg: '#FDEBE4',
-  primaryBorder: '#F5C6B8',
-  primaryContainer: '#662210',
+  // Primary brand green (Single Source of Truth)
+  primary: '#0E6B2C',
+  primaryLight: '#2E8B3E',
+  primaryDark: '#014D07',
+  primaryBg: '#E8F3E5',
+  primaryBorder: '#B9DDB3',
+  primaryContainer: '#014D07',
   onPrimary: '#FFFFFF',
 
+  // Logo accents. Gold for highlights/frames; red only for brand ribbons, never for status
+  // (red means error/failed elsewhere in the app).
+  gold: '#D4A017',
+  goldLight: '#F9C500',
+  goldBg: '#FFF6D6',
+  brandRed: '#A3120E',
+  cream: '#FAF4DA',
+
   // Accent & Brand Colors
-  accent: '#7A2E19',
-  chaiAccent: '#8C331A',
-  brandChai: '#8C331A',
-  brandChaiLight: '#B74A21',
-  brandChaiDark: '#662210',
-  brandChaiBg: '#FDEBE4',
-  brandChaiBorder: '#F5C6B8',
+  accent: '#013700',
+  chaiAccent: '#0E6B2C',
+  brandChai: '#0E6B2C',
+  brandChaiLight: '#2E8B3E',
+  brandChaiDark: '#014D07',
+  brandChaiBg: '#E8F3E5',
+  brandChaiBorder: '#B9DDB3',
 
   // Surfaces & Backgrounds (Warm light off-white and pure white cards)
-  surface: '#FAF8F5',
+  surface: '#FFFFFF',
   surfaceContainer: '#FFFFFF',
-  surfaceContainerLow: '#F7EFE9',
-  surfaceDim: '#EFEAE4',
-  background: '#FAF8F5',
+  surfaceContainerLow: '#FFFFFF',
+  surfaceDim: '#E4E5E9',
+  background: '#FFFFFF',
   cardBackground: '#FFFFFF',
-  border: '#EFEAE4',
-  borderLight: '#F5EFE9',
-  borderDark: '#D8CEC4',
+  border: '#E4E5E9',
+  borderLight: '#FFFFFF',
+  borderDark: '#CECFD3',
 
   // Typography & Neutrals
   textPrimary: '#1E1E1E',
-  textSecondary: '#6B5E55',
-  secondaryText: '#6B5E55',
-  textMuted: '#8E8278',
+  textSecondary: '#5F6064',
+  secondaryText: '#5F6064',
+  textMuted: '#6E6F73',
   textInverse: '#FFFFFF',
   white: '#FFFFFF',
   black: '#1E1E1E',
 
-  gray50: '#FAF8F5',
-  gray100: '#F5EFE9',
-  gray200: '#EFEAE4',
-  gray300: '#D8CEC4',
-  gray400: '#8E8278',
-  gray500: '#6B5E55',
-  gray600: '#4A3E36',
-  gray700: '#332219',
-  gray800: '#231610',
-  gray900: '#140B07',
+  gray50: '#FFFFFF',
+  gray100: '#FFFFFF',
+  gray200: '#E4E5E9',
+  gray300: '#CECFD3',
+  gray400: '#6E6F73',
+  gray500: '#5F6064',
+  gray600: '#3F4044',
+  gray700: '#242529',
+  gray800: '#17181C',
+  gray900: '#0B0C10',
 
   // Status Colors (Preserved semantics across Owner & Delivery Partner)
   approved: '#047857',
@@ -72,29 +81,29 @@ export const colors = {
 
 // Admin / Owner Theme Tokens
 export const adminTheme = {
-  primary: '#8C331A',
-  primaryLight: '#B74A21',
-  primaryDark: '#662210',
-  primaryBg: '#FDEBE4',
-  primaryBorder: '#F5C6B8',
-  badgeBg: '#F7EFE9',
-  accent: '#7A2E19',
-  text: '#7A2E19',
-  chaiAccent: '#8C331A',
+  primary: '#0E6B2C',
+  primaryLight: '#2E8B3E',
+  primaryDark: '#014D07',
+  primaryBg: '#E8F3E5',
+  primaryBorder: '#B9DDB3',
+  badgeBg: '#FFFFFF',
+  accent: '#013700',
+  text: '#013700',
+  chaiAccent: '#0E6B2C',
 };
 
-// Delivery Partner Theme Tokens (Unified with Chai Flow Brand - Bright Light Theme)
+// Delivery Partner Theme Tokens (Unified with Basant Foods Brand - Bright Light Theme)
 export const deliveryTheme = {
   // Brand & Accents
-  primary: '#8C331A',
-  primaryAccent: '#B74A21',
-  primaryLight: '#B74A21',
-  primaryDark: '#662210',
-  primaryBg: '#F7F8FA',
+  primary: '#0E6B2C',
+  primaryAccent: '#2E8B3E',
+  primaryLight: '#2E8B3E',
+  primaryDark: '#014D07',
+  primaryBg: '#FFFFFF',
   primaryBorder: '#E8EDF2',
 
   // Surfaces & Backgrounds
-  background: '#F7F8FA',
+  background: '#FFFFFF',
   cardBackground: '#FFFFFF',
   border: '#E8EDF2',
   borderLight: '#F0F4F8',

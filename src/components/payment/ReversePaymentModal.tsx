@@ -2,19 +2,18 @@ import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
+import { shadows } from '../../theme';
 
+import { appAlert } from '../common/Dialog';
 export interface AllocationDetail {
   invoice_number?: string;
   allocated_amount: string | number;
@@ -56,7 +55,7 @@ export default function ReversePaymentModal({
   const handlePressReverse = () => {
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
-      Alert.alert('Mandatory Reason Required', 'Please enter a clear explanation for reversing this payment.');
+      appAlert('Mandatory Reason Required', 'Please enter a clear explanation for reversing this payment.');
       return;
     }
 
@@ -64,7 +63,7 @@ export default function ReversePaymentModal({
       ? `\n\nAffected Invoice Allocations:\n` + allocations.map(a => `• Invoice #${a.invoice_number || 'N/A'}: ₹${parseFloat(String(a.allocated_amount) || '0').toLocaleString('en-IN')}`).join('\n')
       : '';
 
-    Alert.alert(
+    appAlert(
       'Confirm Payment Reversal',
       `Customer: ${customerName}\nOriginal Payment: ₹${numAmount.toLocaleString('en-IN')}${allocBreakdownText}\n\nReversal Reason:\n"${trimmedReason}"\n\nThis will restore the affected invoice balance(s). The original payment record will remain in history marked as Reversed.`,
       [
@@ -79,7 +78,7 @@ export default function ReversePaymentModal({
               await onSubmit(trimmedReason);
               onClose();
             } catch (err: any) {
-              Alert.alert('Reversal Failed', err?.message || 'Could not reverse payment. Please try again.');
+              appAlert('Reversal Failed', err?.message || 'Could not reverse payment. Please try again.');
             } finally {
               setSubmitting(false);
             }
@@ -114,7 +113,7 @@ export default function ReversePaymentModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerIconWrap}>
-              <Ionicons name="arrow-undo" size={20} color="#DC2626" />
+              <Icon name="arrow-undo" size={20} color="#DC2626" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.headerTitle}>Reverse Payment</Text>
@@ -127,7 +126,7 @@ export default function ReversePaymentModal({
               disabled={submitting}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="close" size={24} color="#6B7280" />
+              <Icon name="close" size={24} color="#6B7280" />
             </TouchableOpacity>
           </View>
 
@@ -165,7 +164,7 @@ export default function ReversePaymentModal({
                 {allocations.map((alloc, idx) => (
                   <View key={idx} style={styles.allocRow}>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Ionicons name="receipt-outline" size={14} color="#8C331A" style={{ marginRight: 6 }} />
+                      <Icon name="receipt-outline" size={14} color="#0E6B2C" style={{ marginRight: 6 }} />
                       <Text style={styles.allocInvoiceText}>
                         {alloc.invoice_number || 'Direct Invoice'}
                       </Text>
@@ -202,7 +201,7 @@ export default function ReversePaymentModal({
 
             {/* Notice banner */}
             <View style={styles.noticeBox}>
-              <Ionicons name="information-circle-outline" size={16} color="#DC2626" style={{ marginRight: 6, marginTop: 1 }} />
+              <Icon name="information-circle-outline" size={16} color="#DC2626" style={{ marginRight: 6, marginTop: 1 }} />
               <Text style={styles.noticeText}>
                 Reversal cannot be undone. It will safely undo invoice allocations and recalculate the customer's outstanding balance while keeping the historical record intact.
               </Text>
@@ -230,7 +229,7 @@ export default function ReversePaymentModal({
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Ionicons name="arrow-undo" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Icon name="arrow-undo" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                   <Text style={styles.submitBtnText}>Reverse Payment</Text>
                 </>
               )}
@@ -291,11 +290,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   summaryCard: {
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#EFE6DD',
+    borderColor: '#E6E7EB',
     marginBottom: 14,
   },
   summaryRow: {
@@ -322,7 +321,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginBottom: 8,
   },
   allocRow: {

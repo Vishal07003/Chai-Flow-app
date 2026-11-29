@@ -14,7 +14,25 @@ export interface BackendCustomer {
   has_overdue?: boolean;
 }
 
+export interface CustomerContact {
+  id: number;
+  name: string;
+  name_hi?: string;
+  phone: string;
+  address?: string;
+  address_hi?: string;
+}
+
 export const customerService = {
+  /** Search customers by name or phone. Partners get contact details only (no balances). */
+  async searchCustomers(query: string): Promise<CustomerContact[]> {
+    const q = query.trim();
+    const res = await apiClient.get<CustomerContact[] | { results: CustomerContact[] }>(
+      `/customers/${q ? `?search=${encodeURIComponent(q)}` : ''}`,
+    );
+    return Array.isArray(res) ? res : res.results || [];
+  },
+
   async getCustomers(initialData?: Customer[]): Promise<Customer[]> {
     try {
       const backendCustomers = await apiClient.get<BackendCustomer[]>('/customers/');

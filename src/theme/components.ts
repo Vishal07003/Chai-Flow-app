@@ -1,4 +1,4 @@
-// Chai Flow Design System - Component Standards (Brown / Chai Brand)
+// Basant Foods Design System - Component Standards (Brown / Chai Brand)
 import { StyleSheet, ViewStyle, TextStyle } from 'react-native';
 import colors from './colors';
 import typography from './typography';
@@ -7,10 +7,10 @@ import radius from './radius';
 import shadows from './shadows';
 
 export const components = StyleSheet.create({
-  // Primary Button: Height 52px, Background #8C331A, Text white, Radius 12px
+  // Primary Button: Height 52px, Background #0E6B2C, Text white, Radius 12px
   primaryButton: {
     height: 52,
-    backgroundColor: colors.primary, // #8C331A
+    backgroundColor: colors.primary, // #0E6B2C
     borderRadius: radius.LG,
     paddingHorizontal: spacing.XL,
     flexDirection: 'row',
@@ -24,7 +24,7 @@ export const components = StyleSheet.create({
     fontWeight: '600',
   } as TextStyle,
 
-  // Secondary Button: Height 44-48px, White / warm background, Border #EFEAE4
+  // Secondary Button: Height 44-48px, White / warm background, Border #E4E5E9
   secondaryButton: {
     height: 48,
     backgroundColor: colors.surfaceContainer,

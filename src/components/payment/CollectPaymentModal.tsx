@@ -2,8 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
@@ -14,8 +12,8 @@ import {
   Dimensions,
   BackHandler,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
 import { BackendInvoice } from '../../services/billing.service';
 
 export interface CollectPaymentFormData {
@@ -261,7 +259,7 @@ export default function CollectPaymentModal({
             <View style={styles.modalHeader}>
               <View style={styles.headerTitleRow}>
                 <View style={styles.headerIconCircle}>
-                  <Ionicons name="receipt-outline" size={16} color="#8C331A" />
+                  <Icon name="receipt-outline" size={16} color="#0E6B2C" />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.modalTitle}>Record Payment</Text>
@@ -277,7 +275,7 @@ export default function CollectPaymentModal({
                 style={styles.closeBtn}
                 disabled={isSubmitting}
               >
-                <Ionicons name="close" size={18} color="#6B5E55" />
+                <Icon name="close" size={18} color="#5F6064" />
               </TouchableOpacity>
             </View>
 
@@ -292,7 +290,7 @@ export default function CollectPaymentModal({
               {/* Error Banner */}
               {errorMessage ? (
                 <View style={styles.errorBanner}>
-                  <Ionicons name="alert-circle" size={16} color="#DC2626" style={{ marginRight: 6 }} />
+                  <Icon name="alert-circle" size={16} color="#DC2626" style={{ marginRight: 6 }} />
                   <Text style={styles.errorBannerText}>{errorMessage}</Text>
                 </View>
               ) : null}
@@ -325,7 +323,7 @@ export default function CollectPaymentModal({
                   style={styles.amountInput}
                   keyboardType="numeric"
                   placeholder="0"
-                  placeholderTextColor="#A09489"
+                  placeholderTextColor="#949599"
                   value={amountInput}
                   onChangeText={val => {
                     setAmountInput(val);
@@ -340,7 +338,7 @@ export default function CollectPaymentModal({
               {numEntered > 0 && (
                 <View style={styles.previewContainer}>
                   <View style={styles.previewHeaderRow}>
-                    <Ionicons name="list-outline" size={14} color="#8C331A" style={{ marginRight: 5 }} />
+                    <Icon name="list-outline" size={14} color="#0E6B2C" style={{ marginRight: 5 }} />
                     <Text style={styles.previewTitle}>FIFO ALLOCATION PREVIEW</Text>
                     <Text style={styles.previewBadge}>Oldest First</Text>
                   </View>
@@ -416,7 +414,7 @@ export default function CollectPaymentModal({
               <TextInput
                 style={styles.notesInput}
                 placeholder="e.g. Counter payment settlement"
-                placeholderTextColor="#A0958D"
+                placeholderTextColor="#95969A"
                 value={notes}
                 onChangeText={setNotes}
                 editable={!isSubmitting}
@@ -440,7 +438,7 @@ export default function CollectPaymentModal({
                 disabled={isSubmitting || numEntered <= 0}
                 activeOpacity={0.85}
               >
-                <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Icon name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.submitBtnText}>Record Payment</Text>
               </TouchableOpacity>
             </View>
@@ -459,7 +457,7 @@ export default function CollectPaymentModal({
           <View style={styles.confirmOverlay}>
             <View style={styles.confirmCard}>
               <View style={styles.confirmHeaderRow}>
-                <Ionicons name="alert-circle" size={20} color="#8C331A" style={{ marginRight: 8 }} />
+                <Icon name="alert-circle" size={20} color="#0E6B2C" style={{ marginRight: 8 }} />
                 <Text style={styles.confirmTitle}>Confirm Payment</Text>
               </View>
 
@@ -576,7 +574,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     overflow: 'hidden',
-    shadowColor: '#2A2421',
+    shadowColor: '#232428',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.16,
     shadowRadius: 12,
@@ -589,7 +587,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
+    borderBottomColor: '#FFFFFF',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -600,12 +598,12 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF5F2',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   modalTitle: {
     fontSize: 15,
@@ -614,7 +612,7 @@ const styles = StyleSheet.create({
   },
   modalSubtitle: {
     fontSize: 11,
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '600',
     marginTop: 1,
   },
@@ -648,11 +646,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     marginBottom: 14,
   },
   dueBalanceLabel: {
@@ -663,11 +661,11 @@ const styles = StyleSheet.create({
   dueBalanceAmount: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginTop: 2,
   },
   payFullChip: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -680,7 +678,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8A7A70',
+    color: '#7C7D81',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
@@ -692,7 +690,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
     borderRadius: 10,
     paddingHorizontal: 12,
     marginBottom: 14,
@@ -701,7 +699,7 @@ const styles = StyleSheet.create({
   currencyPrefix: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginRight: 6,
   },
   amountInput: {
@@ -712,11 +710,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   previewContainer: {
-    backgroundColor: '#FAF5F2',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     marginBottom: 14,
   },
   previewHeaderRow: {
@@ -725,20 +723,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8D7CE',
+    borderBottomColor: '#D9DADE',
   },
   previewTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     letterSpacing: 0.3,
     flex: 1,
   },
   previewBadge: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#8C331A',
-    backgroundColor: '#FDEBE4',
+    color: '#0E6B2C',
+    backgroundColor: '#E8F3E5',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
@@ -749,7 +747,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0E6DE',
+    borderBottomColor: '#E6E7EB',
   },
   previewInvNumber: {
     fontSize: 12,
@@ -796,7 +794,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#E8D7CE',
+    borderTopColor: '#D9DADE',
   },
   summaryLine: {
     flexDirection: 'row',
@@ -832,7 +830,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
   },
   cancelBtn: {
@@ -880,7 +878,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 18,
-    shadowColor: '#2A2421',
+    shadowColor: '#232428',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -902,11 +900,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   confirmDetailBox: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     marginBottom: 12,
   },
   confirmDetailRow: {
@@ -923,7 +921,7 @@ const styles = StyleSheet.create({
   confirmDetailValMain: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   confirmDetailVal: {
     fontSize: 13,
@@ -937,7 +935,7 @@ const styles = StyleSheet.create({
   confirmBreakdownTitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8A7A70',
+    color: '#7C7D81',
     letterSpacing: 0.3,
     marginBottom: 6,
   },

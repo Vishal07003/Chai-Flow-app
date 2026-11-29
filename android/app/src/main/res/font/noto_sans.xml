@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App font: Noto Sans (SIL OFL 1.1, see assets/licenses/NotoSans-OFL.txt), subset to Latin + ₹.
+     Hindi text falls back to the system's Noto Sans Devanagari. -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:fontStyle="normal" app:fontWeight="400" app:font="@font/noto_sans_regular" />
+    <font app:fontStyle="normal" app:fontWeight="500" app:font="@font/noto_sans_medium" />
+    <font app:fontStyle="normal" app:fontWeight="600" app:font="@font/noto_sans_semibold" />
+    <font app:fontStyle="normal" app:fontWeight="700" app:font="@font/noto_sans_bold" />
+</font-family>

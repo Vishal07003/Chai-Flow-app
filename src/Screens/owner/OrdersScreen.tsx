@@ -2,16 +2,15 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   FlatList,
-  TextInput,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { Header, EmptyState } from '../../components/common';
+import Icon from '../../components/common/Icon';
+import { EmptyState } from '../../components/common';
 import orderService, { BackendOrder } from '../../services/order.service';
 import { useApp } from '../../context/AppContext';
 import { formatTime } from '../../utils/helpers';
@@ -235,8 +234,8 @@ export default function OrdersScreen({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.orderIdText}>#{item.id}</Text>
               {(item.scheduled_delivery_date || item.scheduled_delivery_time) && (
-                <View style={{ backgroundColor: '#F3E8E2', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
-                  <Text style={{ fontSize: 10, fontFamily: 'Inter-Bold', color: colors.primary, fontWeight: '700' }}>
+                <View style={{ backgroundColor: '#E9EAEE', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
+                  <Text style={{ fontSize: 10, color: colors.primary, fontWeight: '700' }}>
                     DAILY {item.scheduled_delivery_time ? formatTime(item.scheduled_delivery_time) : ''}
                   </Text>
                 </View>
@@ -249,14 +248,14 @@ export default function OrdersScreen({ navigation }: any) {
             </Text>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-            <Ionicons name={badge.icon as any} size={12} color={badge.text} style={{ marginRight: 4 }} />
+            <Icon name={badge.icon as any} size={12} color={badge.text} style={{ marginRight: 4 }} />
             <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
           </View>
         </View>
 
         {/* Card Customer Info */}
         <View style={styles.customerRow}>
-          <Ionicons name="person-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6 }} />
+          <Icon name="person-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6 }} />
           <Text style={styles.customerNameText} numberOfLines={1}>
             {customerTitle}
             {companyTitle ? ` (${companyTitle})` : ''}
@@ -265,7 +264,7 @@ export default function OrdersScreen({ navigation }: any) {
 
         {/* Items Summary */}
         <View style={styles.itemsSummaryBox}>
-          <Ionicons name="cafe-outline" size={14} color={colors.primary} style={{ marginRight: 6, marginTop: 2 }} />
+          <Icon name="fast-food-outline" size={14} color={colors.primary} style={{ marginRight: 6, marginTop: 2 }} />
           <Text style={styles.itemsSummaryText} numberOfLines={2}>
             {itemsSummary || 'No items listed'}
           </Text>
@@ -274,7 +273,7 @@ export default function OrdersScreen({ navigation }: any) {
         {/* Card Footer: Delivery Partner, Amount and Details button */}
         <View style={styles.cardFooter}>
           <View style={styles.partnerInfoGroup}>
-            <Ionicons
+            <Icon
               name={partnerName ? 'bicycle-outline' : 'alert-circle-outline'}
               size={14}
               color={partnerName ? colors.textSecondary : colors.warning}
@@ -296,7 +295,7 @@ export default function OrdersScreen({ navigation }: any) {
               activeOpacity={0.7}
             >
               <Text style={styles.detailsBtnText}>Details</Text>
-              <Ionicons name="chevron-forward" size={13} color={colors.primary} />
+              <Icon name="chevron-forward" size={13} color={colors.primary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -319,7 +318,7 @@ export default function OrdersScreen({ navigation }: any) {
           onPress={() => navigation.navigate('QuickBilling', { mode: 'order' })}
           activeOpacity={0.8}
         >
-          <Ionicons name="add" size={18} color={colors.white} style={{ marginRight: 4 }} />
+          <Icon name="add" size={18} color={colors.white} style={{ marginRight: 4 }} />
           <Text style={styles.addOrderBtnText}>Add Order</Text>
         </TouchableOpacity>
       </View>
@@ -327,7 +326,7 @@ export default function OrdersScreen({ navigation }: any) {
       {/* 2. Search Bar & Date Filter Row */}
       <View style={styles.searchAndDateRow}>
         <View style={styles.searchContainer}>
-          <Ionicons name="search-outline" size={17} color={colors.textMuted} style={styles.searchIcon} />
+          <Icon name="search-outline" size={17} color={colors.textMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search order #, customer, item..."
@@ -338,7 +337,7 @@ export default function OrdersScreen({ navigation }: any) {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              <Icon name="close-circle" size={16} color={colors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -452,12 +451,10 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     ...typography.heading1,
-    fontFamily: 'Inter-Bold',
     color: colors.textPrimary,
   },
   headerSubtitle: {
     ...typography.caption,
-    fontFamily: 'Inter-Medium',
     color: colors.textSecondary,
     marginTop: 1,
   },
@@ -472,7 +469,6 @@ const styles = StyleSheet.create({
   },
   addOrderBtnText: {
     ...typography.badge,
-    fontFamily: 'Inter-Bold',
     color: colors.white,
     fontWeight: '700',
   },
@@ -501,7 +497,6 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     ...typography.body,
-    fontFamily: 'Inter-Regular',
     color: colors.textPrimary,
     paddingVertical: 0,
   },
@@ -525,12 +520,10 @@ const styles = StyleSheet.create({
   },
   datePillText: {
     ...typography.caption,
-    fontFamily: 'Inter-Medium',
     color: colors.textSecondary,
   },
   datePillTextActive: {
     color: colors.white,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
   },
   statusChipsContainer: {
@@ -554,19 +547,17 @@ const styles = StyleSheet.create({
     borderColor: colors.borderLight,
   },
   statusChipActive: {
-    backgroundColor: '#F7EDE8',
+    backgroundColor: '#FFFFFF',
     borderColor: colors.primary,
   },
   statusChipText: {
     ...typography.body,
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
     color: colors.textSecondary,
     marginRight: 6,
   },
   statusChipTextActive: {
     color: colors.primary,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
   },
   statusChipBadge: {
@@ -580,7 +571,6 @@ const styles = StyleSheet.create({
   },
   statusChipBadgeText: {
     fontSize: 10,
-    fontFamily: 'Inter-Bold',
     color: colors.textSecondary,
   },
   statusChipBadgeTextActive: {
@@ -595,7 +585,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: spacing.sm,
     ...typography.body,
-    fontFamily: 'Inter-Regular',
     color: colors.textSecondary,
   },
   listContent: {
@@ -624,12 +613,10 @@ const styles = StyleSheet.create({
   },
   orderIdText: {
     ...typography.heading2,
-    fontFamily: 'Inter-Bold',
     color: colors.textPrimary,
   },
   dateTimeText: {
     ...typography.caption,
-    fontFamily: 'Inter-Regular',
     color: colors.textMuted,
   },
   statusBadge: {
@@ -642,7 +629,6 @@ const styles = StyleSheet.create({
   },
   statusBadgeText: {
     fontSize: 11,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
   },
   customerRow: {
@@ -653,7 +639,6 @@ const styles = StyleSheet.create({
   },
   customerNameText: {
     ...typography.body,
-    fontFamily: 'Inter-SemiBold',
     color: colors.textPrimary,
     fontWeight: '700',
     flex: 1,
@@ -668,7 +653,6 @@ const styles = StyleSheet.create({
   },
   itemsSummaryText: {
     ...typography.caption,
-    fontFamily: 'Inter-Regular',
     color: colors.textSecondary,
     flex: 1,
     lineHeight: 18,
@@ -689,7 +673,6 @@ const styles = StyleSheet.create({
   },
   partnerNameText: {
     ...typography.caption,
-    fontFamily: 'Inter-Medium',
     color: colors.textSecondary,
   },
   partnerUnassignedText: {
@@ -703,21 +686,19 @@ const styles = StyleSheet.create({
   },
   amountText: {
     ...typography.heading2,
-    fontFamily: 'Inter-Bold',
     color: colors.primary,
     fontWeight: '800',
   },
   detailsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7EDE8',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: spacing.sm,
     paddingVertical: 5,
     borderRadius: radius.md,
   },
   detailsBtnText: {
     ...typography.caption,
-    fontFamily: 'Inter-SemiBold',
     color: colors.primary,
     marginRight: 2,
     fontWeight: '700',

@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   StyleProp,
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text } from './AppText';
+import Icon from './Icon';
 import CalendarPickerModal from './CalendarPickerModal';
 
 export interface AppDatePickerProps {
@@ -68,10 +68,10 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
         accessibilityRole="button"
         accessibilityLabel={label || placeholder}
       >
-        <Ionicons
+        <Icon
           name="calendar-outline"
           size={18}
-          color="#8C331A"
+          color="#0E6B2C"
           style={styles.icon}
         />
         <Text
@@ -94,13 +94,13 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.clearBtn}
           >
-            <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+            <Icon name="close-circle" size={16} color="#9CA3AF" />
           </TouchableOpacity>
         ) : (
-          <Ionicons
+          <Icon
             name="chevron-down"
             size={14}
-            color="#8C331A"
+            color="#0E6B2C"
             style={styles.chevron}
           />
         )}
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,

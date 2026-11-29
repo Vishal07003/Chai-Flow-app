@@ -1,253 +1,211 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  ActivityIndicator,
+  SectionList,
   RefreshControl,
+  ActivityIndicator,
+  TouchableOpacity,
+  StyleSheet,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import Header from '../../components/common/Header';
-import SearchBar from '../../components/common/SearchBar';
-import EmptyState from '../../components/common/EmptyState';
-import PaginationControl from '../../components/common/PaginationControl';
-import deliveryService, { BackendDelivery, PaginatedResponse } from '../../services/delivery.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { useNavigation } from '@react-navigation/native';
+import Icon from '../../components/common/Icon';
+import DeliveryHeader from '../../components/common/ScreenHeader';
+import StatusBadge from '../../components/common/StatusBadge';
+import { customerName } from '../../components/delivery/StopCard';
+import deliveryService, {
+  BackendDelivery,
+} from '../../services/delivery.service';
+import { useT } from '../../i18n/LanguageContext';
+import { colors } from '../../theme';
 
-type HistoryStatusFilter = 'all' | 'delivered' | 'failed';
+const PAGE_SIZE = 20;
 
-export default function DeliveryHistoryScreen({ navigation }: any) {
-  const [historyList, setHistoryList] = useState<BackendDelivery[]>([]);
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** Finished deliveries, newest first, grouped by day. */
+export default function HistoryScreen() {
+  const navigation = useNavigation<any>();
+  const { t, lang, pick } = useT();
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const [items, setItems] = useState<BackendDelivery[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<HistoryStatusFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  // Pagination states
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [totalRecords, setTotalRecords] = useState(0);
+  const fetchPage = useCallback(async (p: number) => {
+    const res = await deliveryService.getDeliveries({
+      status: 'history',
+      page: p,
+      page_size: PAGE_SIZE,
+    });
+    if (Array.isArray(res)) return { list: res, more: false };
+    return { list: res.results || [], more: Boolean(res.next) };
+  }, []);
 
-  const fetchHistory = useCallback(async () => {
+  const reload = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await deliveryService.getDeliveries({
-        status: 'history',
-        page: currentPage,
-        page_size: pageSize,
-      });
-
-      if (res && 'results' in res) {
-        const paginated = res as PaginatedResponse<BackendDelivery>;
-        setHistoryList(paginated.results || []);
-        setTotalRecords(paginated.count || 0);
-      } else if (Array.isArray(res)) {
-        setHistoryList(res);
-        setTotalRecords(res.length);
-      } else {
-        setHistoryList([]);
-        setTotalRecords(0);
-      }
-    } catch (err) {
-      console.log('Failed to fetch delivery history:', err);
+      setError(null);
+      const { list, more } = await fetchPage(1);
+      setItems(list);
+      setPage(1);
+      setHasMore(more);
+    } catch (err: any) {
+      setError(err?.message || t('home.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [currentPage, pageSize]);
+  }, [fetchPage, t]);
 
   useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+    reload();
+  }, [reload]);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchHistory();
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const { list, more } = await fetchPage(page + 1);
+      setItems(prev => [...prev, ...list]);
+      setPage(page + 1);
+      setHasMore(more);
+    } catch {
+      // keep what we have; the button stays so they can try again
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
-  // Filtered deliveries list according to status chips and search query
-  const filteredItems = useMemo(() => {
-    return historyList.filter(d => {
-      // 1. Status filter
-      if (filterStatus !== 'all' && d.status.toLowerCase() !== filterStatus) {
-        return false;
+  const sections = useMemo(() => {
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 86400000);
+    const groups = new Map<
+      string,
+      { title: string; data: BackendDelivery[] }
+    >();
+    for (const d of items) {
+      const when = new Date(d.delivered_time || d.updated_at);
+      const key = dayKey(when);
+      if (!groups.has(key)) {
+        const title =
+          key === dayKey(today)
+            ? t('history.today')
+            : key === dayKey(yesterday)
+            ? t('history.yesterday')
+            : when.toLocaleDateString(locale, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'long',
+              });
+        groups.set(key, { title, data: [] });
       }
+      groups.get(key)!.data.push(d);
+    }
+    return [...groups.values()];
+  }, [items, locale, t]);
 
-      // 2. Search query filter
-      if (searchQuery.trim()) {
-        const query = searchQuery.trim().toLowerCase();
-        const orderIdStr = String(d.order_details?.order_number || d.order_details?.id || d.order || '').toLowerCase();
-        const customerName = (
-          d.order_details?.company_name ||
-          d.order_details?.customer_name ||
-          ''
-        ).toLowerCase();
-        const address = (d.order_details?.delivery_address || '').toLowerCase();
-
-        return (
-          orderIdStr.includes(query) ||
-          customerName.includes(query) ||
-          address.includes(query)
-        );
-      }
-
-      return true;
-    });
-  }, [historyList, filterStatus, searchQuery]);
-
-  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
-
-  const renderHistoryCard = ({ item }: { item: BackendDelivery }) => {
-    const isDelivered = item.status.toLowerCase() === 'delivered';
-    const orderNum = item.order_details?.order_number || `ORD-${item.order}`;
-    const customer = item.order_details?.customer_name || item.order_details?.company_name || 'Customer';
-    const address = item.order_details?.delivery_address || 'No address';
-
-    const deliveredDate = item.delivered_time
-      ? new Date(item.delivered_time).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : item.updated_at
-      ? new Date(item.updated_at).toLocaleDateString('en-IN')
-      : 'Completed';
-
+  const renderItem = ({ item }: { item: BackendDelivery }) => {
+    const when = new Date(item.delivered_time || item.updated_at);
     return (
       <TouchableOpacity
-        style={styles.card}
-        activeOpacity={0.85}
+        style={styles.row}
         onPress={() =>
-          navigation?.navigate('OrderDetails', {
+          navigation.navigate('OrderDetails', {
             delivery: item,
             deliveryId: item.id,
-            order: item.order_details,
           })
         }
+        activeOpacity={0.7}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.orderTitleRow}>
-            <Ionicons name="receipt-outline" size={15} color={colors.primary} />
-            <Text style={styles.orderNumberText}>{orderNum}</Text>
-          </View>
-
-          <View style={[styles.statusBadge, isDelivered ? styles.badgeDelivered : styles.badgeFailed]}>
-            <Text style={[styles.statusBadgeText, isDelivered ? styles.badgeTextDelivered : styles.badgeTextFailed]}>
-              {isDelivered ? 'Delivered' : 'Failed'}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.customerNameText}>{customer}</Text>
-
-        <View style={styles.metaRow}>
-          <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {address}
+        <View style={styles.flex}>
+          <Text style={styles.name} numberOfLines={1}>
+            {customerName(item, t('common.customer'), pick)}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {when.toLocaleTimeString(locale, {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+            {item.order_details?.delivery_address
+              ? `  ·  ${item.order_details.delivery_address}`
+              : ''}
           </Text>
         </View>
-
-        <View style={styles.cardFooter}>
-          <View style={styles.metaRow}>
-            <Ionicons name="checkmark-done" size={13} color={colors.textMuted} />
-            <Text style={styles.dateText}>{deliveredDate}</Text>
-          </View>
-
-          <View style={styles.viewLinkRow}>
-            <Text style={styles.viewLinkText}>Details</Text>
-            <Ionicons name="chevron-forward" size={13} color={colors.primary} />
-          </View>
-        </View>
+        <StatusBadge status={item.status} />
       </TouchableOpacity>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <Header title="Delivery History" showBack={false} />
-
-      {/* Search Header */}
-      <View style={styles.searchContainer}>
-        <SearchBar
-          value={searchQuery}
-          onChangeText={text => {
-            setSearchQuery(text);
-            setCurrentPage(1);
-          }}
-          placeholder="Search by order #, customer, address..."
-          containerStyle={{ marginVertical: 0, marginBottom: 8 }}
-        />
-
-        {/* Status Filters */}
-        <View style={styles.filterRow}>
-          {(['all', 'delivered', 'failed'] as HistoryStatusFilter[]).map(st => {
-            const isActive = filterStatus === st;
-            return (
-              <TouchableOpacity
-                key={st}
-                style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() => {
-                  setFilterStatus(st);
-                  setCurrentPage(1);
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                  {st.charAt(0).toUpperCase() + st.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Main List */}
-      {loading && !refreshing ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading completed deliveries...</Text>
-        </View>
-      ) : filteredItems.length === 0 ? (
-        <EmptyState
-          icon="time-outline"
-          title="No Delivery History"
-          subtitle={
-            searchQuery
-              ? 'No historical deliveries matched your search.'
-              : 'You have not completed any deliveries yet.'
-          }
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <DeliveryHeader title={t('history.title')} />
+      {loading ? (
+        <ActivityIndicator
+          style={styles.loader}
+          size="large"
+          color={colors.primary}
         />
       ) : (
-        <FlatList
-          data={filteredItems}
+        <SectionList
+          sections={sections}
           keyExtractor={item => String(item.id)}
-          renderItem={renderHistoryCard}
-          contentContainerStyle={styles.listContent}
+          renderItem={renderItem}
+          renderSectionHeader={({ section }) => (
+            <Text style={styles.sectionHeader}>{section.title}</Text>
+          )}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={styles.content}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
+              onRefresh={() => {
+                setRefreshing(true);
+                reload();
+              }}
               colors={[colors.primary]}
+              tintColor={colors.primary}
             />
           }
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Icon
+                name={error ? 'cloud-offline-outline' : 'time-outline'}
+                size={44}
+                color={colors.textMuted}
+              />
+              <Text style={styles.emptyText}>
+                {error || t('history.empty')}
+              </Text>
+              {error ? (
+                <TouchableOpacity
+                  style={styles.moreButton}
+                  onPress={reload}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.moreText}>{t('common.retry')}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          }
           ListFooterComponent={
-            <PaginationControl
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalRecords={totalRecords}
-              pageSize={pageSize}
-              pageSizeOptions={[10, 20, 30]}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={size => {
-                setPageSize(size);
-                setCurrentPage(1);
-              }}
-              isLoading={loading}
-            />
+            hasMore ? (
+              <TouchableOpacity
+                style={styles.moreButton}
+                onPress={loadMore}
+                disabled={loadingMore}
+                accessibilityRole="button"
+              >
+                {loadingMore ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <Text style={styles.moreText}>{t('history.loadMore')}</Text>
+                )}
+              </TouchableOpacity>
+            ) : null
           }
         />
       )}
@@ -256,147 +214,53 @@ export default function DeliveryHistoryScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 64 },
+  content: { paddingBottom: 32 },
+  sectionHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 6,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
-  searchContainer: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 68,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 6,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  centerBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 24,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.lg,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.sm,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  orderTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  orderNumberText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  statusBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  badgeDelivered: {
-    backgroundColor: '#D1FAE5',
-    borderColor: '#A7F3D0',
-  },
-  badgeFailed: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FECACA',
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  badgeTextDelivered: {
-    color: '#047857',
-  },
-  badgeTextFailed: {
-    color: '#B91C1C',
-  },
-  customerNameText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  name: { fontSize: 17, fontWeight: '500', color: colors.textPrimary },
+  meta: {
     marginTop: 2,
-  },
-  metaText: {
-    fontSize: 12,
+    fontSize: 15,
     color: colors.textSecondary,
-    flex: 1,
+    fontVariant: ['tabular-nums'],
   },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  empty: {
     alignItems: 'center',
-    paddingTop: 8,
-    marginTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.surface,
+    paddingVertical: 56,
+    paddingHorizontal: 32,
+    gap: 12,
   },
-  dateText: {
-    fontSize: 11,
-    color: colors.textMuted,
-  },
-  viewLinkRow: {
-    flexDirection: 'row',
+  emptyText: { fontSize: 17, color: colors.textSecondary, textAlign: 'center' },
+  moreButton: {
+    alignSelf: 'center',
+    minHeight: 52,
+    minWidth: 160,
+    marginTop: 16,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
-    gap: 2,
+    justifyContent: 'center',
   },
-  viewLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primary,
-  },
+  moreText: { fontSize: 17, fontWeight: '600', color: colors.primary },
 });

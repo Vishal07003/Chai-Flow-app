@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
@@ -10,260 +8,187 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Vibration,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import ChaiFlowHeader from '../../components/common/ChaiFlowHeader';
+import BrandHeader from '../../components/common/BrandHeader';
+import SpeakButton from '../../components/common/SpeakButton';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/auth.service';
 import { validation } from '../../utils/validation';
 import { AppToast } from '../../utils/toast';
-import { colors, typography, spacing, radius, shadows } from '../../theme';
+import { useT } from '../../i18n/LanguageContext';
+import { colors } from '../../theme';
+import { authStyles as s } from './authStyles';
 
 interface LoginScreenProps {
   navigation?: any;
 }
 
+const PHONE_LENGTH = 10;
+
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   const { setUserMobile } = useApp();
+  const { t } = useT();
   const [phone, setPhone] = useState('');
+  const [focused, setFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSendOtp = async () => {
-    const trimmed = phone.trim();
+  const digits = phone.replace(/\D/g, '').slice(0, PHONE_LENGTH);
+  const isComplete = digits.length === PHONE_LENGTH;
 
-    if (!validation.isValidPhone(trimmed)) {
-      AppToast.error('Validation Error', 'Please enter a valid 10-digit mobile number.');
+  const fail = (message: string) => {
+    Vibration.vibrate(300); // felt, not read
+    AppToast.error('', message);
+  };
+
+  const handleSendOtp = async () => {
+    if (!validation.isValidPhone(digits)) {
+      fail(t('login.invalidPhone'));
       return;
     }
 
-    const cleanDigits = trimmed.replace(/\D/g, '').slice(-10);
-    const formatted = `+91 ${cleanDigits}`;
+    const formatted = `+91 ${digits}`;
     setUserMobile(formatted);
 
     setIsLoading(true);
     try {
       // Backend verifies registration and dispatches 6-digit OTP strictly via SMS
-      const res = await authService.requestOtp(cleanDigits);
+      const res = await authService.requestOtp(digits);
       if (res.success && res.session_id) {
-        AppToast.success('OTP Sent via SMS', res.message || `Verification code sent via SMS to ${formatted}`);
-        if (navigation) {
-          navigation.navigate('VerifyOtp', {
-            phone: cleanDigits,
-            sessionId: res.session_id,
-            cooldownSeconds: res.cooldown_seconds || 60,
-          });
-        }
+        AppToast.success(t('login.codeSent'), formatted);
+        navigation?.navigate('VerifyOtp', {
+          phone: digits,
+          sessionId: res.session_id,
+          cooldownSeconds: res.cooldown_seconds || 60,
+        });
       } else {
-        AppToast.error('SMS Delivery Failed', res.message || 'Unable to deliver OTP via SMS. Please retry after cooldown.');
+        fail(res.message || t('login.sendFailed'));
       }
     } catch (err: any) {
-      const errorMsg =
-        err?.message ||
-        'Account not found or SMS delivery failed. Please verify your registered number.';
-      AppToast.error('SMS Request Failed', errorMsg);
+      fail(err?.message || t('login.sendFailed'));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={s.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <KeyboardAvoidingView
-        style={styles.keyboardAvoiding}
+        style={s.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+          contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          {/* 1. Top Brand Header */}
-          <ChaiFlowHeader />
+          <BrandHeader />
 
-          {/* 2. Welcome Back Heading & Subtitle (Compact, top-aligned) */}
-          <View style={styles.heroSection}>
-            <Text style={styles.mainTitle}>Welcome Back</Text>
-            <Text style={styles.subTitle}>
-              Sign in with your registered mobile number.
-            </Text>
+          <Text style={s.title}>{t('login.title')}</Text>
+          <Text style={s.subtitle}>{t('login.subtitle')}</Text>
+
+          <View style={s.labelRow}>
+            <Text style={s.label}>{t('login.phoneLabel')}</Text>
+            <SpeakButton text={t('login.phoneHelp')} />
           </View>
 
-          {/* 3. Mobile Number Input Card immediately below heading */}
-          <View style={styles.card}>
-            <Text style={styles.inputLabel}>MOBILE NUMBER</Text>
-
-            <View style={styles.inputWrapper}>
-              <Ionicons
-                name="call-outline"
-                size={18}
-                color={colors.textSecondary}
-                style={styles.phoneIcon}
-              />
-              <Text style={styles.countryCode}>+91</Text>
-              <TextInput
-                style={styles.input}
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-                textContentType="telephoneNumber"
-                autoComplete="tel"
-                maxLength={10}
-                placeholder="Enter 10-digit mobile number"
-                placeholderTextColor={colors.textMuted}
-                editable={!isLoading}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.continueButton, isLoading && styles.continueButtonDisabled]}
-              activeOpacity={0.8}
-              onPress={handleSendOtp}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={colors.white} size="small" />
-              ) : (
-                <>
-                  <Text style={styles.buttonText}>Continue</Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={18}
-                    color={colors.white}
-                    style={styles.arrowIcon}
-                  />
-                </>
-              )}
-            </TouchableOpacity>
+          <View style={[s.field, focused && s.fieldFocused]}>
+            <Text style={styles.prefix}>+91</Text>
+            <View style={styles.divider} />
+            <TextInput
+              style={styles.input}
+              value={digits}
+              onChangeText={setPhone}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              keyboardType="number-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              maxLength={PHONE_LENGTH}
+              placeholder="00000 00000"
+              placeholderTextColor={colors.borderDark}
+              editable={!isLoading}
+              autoFocus
+              accessibilityLabel={t('login.phoneLabel')}
+              returnKeyType="done"
+              onSubmitEditing={isComplete ? handleSendOtp : undefined}
+            />
           </View>
 
-          {/* 4. Security Information directly below form */}
-          <View style={styles.footer}>
-            <Ionicons name="shield-checkmark-outline" size={15} color={colors.textSecondary} />
-            <Text style={styles.footerText}>
-              Secure OTP verification
-            </Text>
+          {/* 10 thin segments fill as digits are typed: "complete" is visible without reading */}
+          <View
+            style={styles.progress}
+            importantForAccessibility="no-hide-descendants"
+          >
+            {Array.from({ length: PHONE_LENGTH }).map((_, i) => (
+              <View
+                key={i}
+                style={[styles.segment, i < digits.length && styles.segmentOn]}
+              />
+            ))}
           </View>
         </ScrollView>
+
+        {/* Primary action sits at the bottom, in thumb reach, above the keyboard */}
+        <View style={s.footer}>
+          <TouchableOpacity
+            style={[s.primary, (!isComplete || isLoading) && s.primaryDisabled]}
+            activeOpacity={0.85}
+            onPress={handleSendOtp}
+            disabled={isLoading}
+            accessibilityRole="button"
+            accessibilityLabel={t('login.continue')}
+            accessibilityState={{ disabled: !isComplete, busy: isLoading }}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={s.primaryText}>{t('login.continue')}</Text>
+            )}
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboardAvoiding: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xl,
-  },
-  heroSection: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  mainTitle: {
-    ...typography.display,
-    fontFamily: 'Inter-Black',
-    fontWeight: '900',
-    color: colors.textPrimary,
-    letterSpacing: -0.5,
-    marginBottom: spacing.xs,
-  },
-  subTitle: {
-    ...typography.body,
-    fontFamily: 'Inter-Regular',
+  prefix: {
+    fontSize: 22,
+    fontWeight: '600',
     color: colors.textSecondary,
-    lineHeight: 20,
   },
-  card: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    ...shadows.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inputLabel: {
-    ...typography.caption,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: colors.textPrimary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-    height: 48,
-    marginBottom: spacing.md,
-  },
-  phoneIcon: {
-    marginRight: spacing.xs,
-  },
-  countryCode: {
-    ...typography.heading2,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginRight: spacing.xs,
+  divider: {
+    width: 1,
+    alignSelf: 'stretch',
+    marginVertical: 14,
+    marginHorizontal: 14,
+    backgroundColor: colors.border,
   },
   input: {
     flex: 1,
-    ...typography.heading2,
-    fontFamily: 'Inter-SemiBold',
+    fontSize: 24,
     fontWeight: '600',
+    letterSpacing: 1.5,
     color: colors.textPrimary,
-    padding: 0,
+    paddingVertical: 0,
+    fontVariant: ['tabular-nums'],
   },
-  continueButton: {
+  progress: {
+    flexDirection: 'row',
+    gap: 4,
+    marginTop: 10,
+  },
+  segment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+  },
+  segmentOn: {
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  continueButtonDisabled: {
-    backgroundColor: '#C5A496',
-  },
-  buttonText: {
-    color: colors.white,
-    ...typography.body,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  arrowIcon: {
-    marginLeft: spacing.xs,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
-  },
-  footerText: {
-    ...typography.caption,
-    fontFamily: 'Inter-Medium',
-    color: colors.textSecondary,
-    marginLeft: 6,
   },
 });

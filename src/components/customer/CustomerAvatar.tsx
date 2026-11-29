@@ -1,5 +1,12 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View, ImageStyle, ViewStyle } from 'react-native';
+import {
+  Image,
+  StyleSheet,
+  View,
+  ImageStyle,
+  ViewStyle,
+} from 'react-native';
+import { Text } from '../common/AppText';
 
 export interface CustomerAvatarProps {
   avatarUrl?: string;
@@ -47,15 +54,15 @@ export default function CustomerAvatar({
 
 const styles = StyleSheet.create({
   image: {
-    backgroundColor: '#EBE6E1',
+    backgroundColor: '#E5E6EA',
   },
   fallback: {
-    backgroundColor: '#F7EFE9',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   initialsText: {
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
 });

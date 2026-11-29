@@ -1,6 +1,6 @@
 /**
  * Main Application Component
- * Chai Flow App
+ * Basant Foods App
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -14,6 +14,8 @@ import RootNavigator from './navigation/RootNavigator';
 import { AppProvider } from './context/AppContext';
 import notificationService from './services/notification.service';
 import { toastConfig } from './components/common/ToastConfig';
+import { LanguageProvider } from './i18n/LanguageContext';
+import { DialogHost } from './components/common/Dialog';
 
 export default function App() {
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
@@ -37,12 +39,15 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#FAF8F5" />
-        <AppProvider>
-          <NavigationContainer ref={navigationRef}>
-            <RootNavigator />
-          </NavigationContainer>
-        </AppProvider>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <LanguageProvider>
+          <AppProvider>
+            <NavigationContainer ref={navigationRef}>
+              <RootNavigator />
+            </NavigationContainer>
+          </AppProvider>
+          <DialogHost />
+        </LanguageProvider>
         <Toast config={toastConfig} />
       </SafeAreaProvider>
     </GestureHandlerRootView>

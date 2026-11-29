@@ -1,4 +1,4 @@
-export const APP_NAME = 'ChaiFlow';
+export const APP_NAME = 'Basant Foods';
 
 export const USER_ROLES = {
   OWNER: 'OWNER',

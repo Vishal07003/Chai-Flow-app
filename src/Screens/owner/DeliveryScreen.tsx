@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   Linking,
   ScrollView,
   RefreshControl,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { useNavigation } from '@react-navigation/native';
 
 import Header from '../../components/common/Header';
@@ -21,7 +21,6 @@ import FloatingButton from '../../components/common/FloatingButton';
 import EmptyState from '../../components/common/EmptyState';
 import { useApp, DeliveryBoyItem } from '../../context/AppContext';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 const STATUS_FILTERS = ['All', 'Available', 'Busy', 'Offline'] as const;
 
@@ -97,7 +96,7 @@ export default function DeliveryScreen() {
       triggerToast('Mobile number not available');
       return;
     }
-    const text = encodeURIComponent(`Hi ${boy.name}, regarding ChaiFlow delivery run:`);
+    const text = encodeURIComponent(`Hi ${boy.name}, regarding Basant Foods delivery run:`);
     Linking.openURL(`whatsapp://send?phone=${phone}&text=${text}`).catch(() => {
       Linking.openURL(`sms:${phone}?body=${text}`);
     });
@@ -181,7 +180,7 @@ export default function DeliveryScreen() {
 
       {toastMessage !== '' && (
         <View style={styles.toast}>
-          <Ionicons name="information-circle-outline" size={20} color="#FFFFFF" />
+          <Icon name="information-circle-outline" size={20} color="#FFFFFF" />
           <Text style={styles.toastText}>{toastMessage}</Text>
         </View>
       )}
@@ -235,7 +234,7 @@ export default function DeliveryScreen() {
         keyboardShouldPersistTaps="handled"
         enableOnAndroid={true}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#8C331A']} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0E6B2C']} />
         }
       >
         {/* 3. Compact 4-Card Summary Grid */}
@@ -243,7 +242,7 @@ export default function DeliveryScreen() {
           {/* Total Partners */}
           <View style={styles.metricCard}>
             <View style={styles.metricRow}>
-              <Ionicons name="people-outline" size={15} color="#554A42" />
+              <Icon name="people-outline" size={15} color="#4A4B4F" />
               <Text style={styles.metricLabel}>Total</Text>
             </View>
             <Text style={styles.metricVal}>{counts.total}</Text>
@@ -288,7 +287,7 @@ export default function DeliveryScreen() {
             onPress={() => navigation.navigate('AddDeliveryBoy')}
             style={styles.addMemberBtn}
           >
-            <Ionicons name="person-add" size={14} color="#8C331A" />
+            <Icon name="person-add" size={14} color="#0E6B2C" />
             <Text style={styles.addMemberText}>Register Partner</Text>
           </TouchableOpacity>
         </View>
@@ -344,14 +343,14 @@ export default function DeliveryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   toast: {
     position: 'absolute',
     top: 50,
     left: 20,
     right: 20,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 14,
     padding: 12,
     flexDirection: 'row',
@@ -366,12 +365,12 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   stickySearchHeader: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   filterScroll: {
     flexDirection: 'row',
@@ -382,17 +381,17 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     marginRight: 6,
   },
   filterChipActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -413,7 +412,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     paddingVertical: 8,
     paddingHorizontal: 8,
     alignItems: 'center',
@@ -423,7 +422,7 @@ const styles = StyleSheet.create({
     borderColor: '#D1FAE5',
   },
   metricCardBusy: {
-    backgroundColor: '#FEFDF8',
+    backgroundColor: '#FFFFFF',
     borderColor: '#FEF3C7',
   },
   metricCardOffline: {
@@ -444,14 +443,14 @@ const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#554A42',
+    color: '#4A4B4F',
     letterSpacing: 0.3,
     marginLeft: 3,
   },
   metricVal: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#2A2421',
+    color: '#232428',
   },
   teamHeaderRow: {
     flexDirection: 'row',
@@ -463,12 +462,12 @@ const styles = StyleSheet.create({
   teamTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   addMemberBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FDEEEB',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
@@ -476,7 +475,7 @@ const styles = StyleSheet.create({
   addMemberText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginLeft: 4,
   },
 });

@@ -2,10 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
@@ -13,17 +11,18 @@ import {
   Modal,
   FlatList,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { CustomDialog, ConfirmDialog, DeliveryPartnerDropdown, TimePickerModal } from '../../components/common';
+import Icon from '../../components/common/Icon';
+import { CustomDialog, DeliveryPartnerDropdown, TimePickerModal } from '../../components/common';
 import AddCustomerModal from '../../components/customer/AddCustomerModal';
 import orderService, { BackendRecurringOrder } from '../../services/order.service';
 import billingService, { BillingCustomer } from '../../services/billing.service';
 import productService, { BackendProduct } from '../../services/product.service';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
 import { formatTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
+import { appAlert } from '../../components/common/Dialog';
 const WEEKDAYS = [
   { key: '0', label: 'Mon' },
   { key: '1', label: 'Tue' },
@@ -194,9 +193,9 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
       if (created.address) {
         setDeliveryAddress(created.address);
       }
-      Alert.alert('Customer Added', `Customer ${created.name} registered and selected.`);
+      appAlert('Customer Added', `Customer ${created.name} registered and selected.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to create customer.');
+      appAlert('Error', err?.message || 'Failed to create customer.');
     }
   };
 
@@ -317,16 +316,16 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
 
   const handleSave = async () => {
     if (!selectedCustomerId) {
-      Alert.alert('Required Field', 'Please select a customer for this recurring order.');
+      appAlert('Required Field', 'Please select a customer for this recurring order.');
       return;
     }
     if (!deliveryAddress.trim()) {
-      Alert.alert('Required Field', 'Please enter a delivery address.');
+      appAlert('Required Field', 'Please enter a delivery address.');
       return;
     }
 
     if (selectedProductIds.length === 0) {
-      Alert.alert('Required Field', 'Please add at least one product to the recurring order template.');
+      appAlert('Required Field', 'Please add at least one product to the recurring order template.');
       return;
     }
 
@@ -340,23 +339,23 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
         const prod = products.find(p => p.id === pid);
         return prod ? prod.name : `Product #${pid}`;
       }).join(', ');
-      Alert.alert('Invalid Quantity', `Please enter a valid quantity (> 0) for: ${invalidNames}`);
+      appAlert('Invalid Quantity', `Please enter a valid quantity (> 0) for: ${invalidNames}`);
       return;
     }
 
     if (frequency === 'weekdays' && selectedWeekdays.length === 0) {
-      Alert.alert('Required Field', 'Please select at least one active weekday.');
+      appAlert('Required Field', 'Please select at least one active weekday.');
       return;
     }
 
     // Phase 2A: Timing validation if custom schedule selected
     if (!useGlobalNotif) {
       if (customOwnerTime < customGenTime) {
-        Alert.alert('Invalid Timing', 'Owner notification time cannot be earlier than order generation time.');
+        appAlert('Invalid Timing', 'Owner notification time cannot be earlier than order generation time.');
         return;
       }
       if (customPartnerTime < customGenTime) {
-        Alert.alert('Invalid Timing', 'Delivery partner notification time cannot be earlier than order generation time.');
+        appAlert('Invalid Timing', 'Delivery partner notification time cannot be earlier than order generation time.');
         return;
       }
     }
@@ -400,14 +399,14 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
 
       if (isEditing && existingTemplate) {
         await orderService.updateRecurringOrder(existingTemplate.id, payload);
-        Alert.alert('Updated', 'Recurring order template updated successfully.');
+        appAlert('Updated', 'Recurring order template updated successfully.');
       } else {
         await orderService.createRecurringOrder(payload);
-        Alert.alert('Saved', 'New recurring order template saved.');
+        appAlert('Saved', 'New recurring order template saved.');
       }
       navigation.goBack();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save recurring order template.');
+      appAlert('Error', err?.message || 'Failed to save recurring order template.');
     } finally {
       setSubmitting(false);
     }
@@ -418,12 +417,12 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
       <SafeAreaView style={styles.container}>
         <View style={styles.formHeader}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
-            <Ionicons name="arrow-back" size={22} color="#111827" />
+            <Icon name="arrow-back" size={22} color="#111827" />
           </TouchableOpacity>
           <Text style={styles.formHeaderTitle}>{isEditing ? 'Edit Recurring Order' : 'Add Recurring Order'}</Text>
         </View>
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#8C331A" />
+          <ActivityIndicator size="large" color="#0E6B2C" />
         </View>
       </SafeAreaView>
     );
@@ -445,7 +444,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
           style={styles.headerBackBtn}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#111827" />
+          <Icon name="arrow-back" size={22} color="#111827" />
         </TouchableOpacity>
         <View style={styles.formHeaderTitleContainer}>
           <Text style={styles.formHeaderTitle}>
@@ -471,7 +470,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
           {selectedCustObj ? (
             <View style={styles.selectedCustomerCard}>
               <View style={styles.custAvatar}>
-                <Ionicons name="person" size={16} color="#8C331A" />
+                <Icon name="person" size={16} color="#0E6B2C" />
               </View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.custName}>{selectedCustObj.name}</Text>
@@ -491,10 +490,10 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               activeOpacity={0.8}
             >
               <View style={styles.selectCustomerPromptLeft}>
-                <Ionicons name="person-circle-outline" size={20} color="#8C331A" />
+                <Icon name="person-circle-outline" size={20} color="#0E6B2C" />
                 <Text style={styles.selectCustomerPromptText}>Select Customer (Required)</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+              <Icon name="chevron-forward" size={18} color="#9CA3AF" />
             </TouchableOpacity>
           )}
 
@@ -518,7 +517,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 setAddModalVisible(true);
               }}
             >
-              <Ionicons name="add" size={16} color="#8C331A" />
+              <Icon name="add" size={16} color="#0E6B2C" />
               <Text style={styles.addMiniActionText}>Add Product</Text>
             </TouchableOpacity>
           </View>
@@ -532,7 +531,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name="cart-outline" size={32} color="#C4BCB5" />
+              <Icon name="cart-outline" size={32} color="#BCBDC1" />
               <Text style={styles.emptyProductsTitle}>No Products Added</Text>
               <Text style={styles.emptyProductsSub}>Tap here to search and select products for this recurring schedule.</Text>
             </TouchableOpacity>
@@ -605,7 +604,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                       activeOpacity={0.7}
                       accessibilityLabel="Remove item"
                     >
-                      <Ionicons name="trash-outline" size={17} color="#DC2626" />
+                      <Icon name="trash-outline" size={17} color="#DC2626" />
                     </TouchableOpacity>
                   </View>
                 );
@@ -620,10 +619,10 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               style={[styles.freqBtn, frequency === 'daily' && styles.freqBtnActive]}
               onPress={() => setFrequency('daily')}
             >
-              <Ionicons
+              <Icon
                 name="today-outline"
                 size={16}
-                color={frequency === 'daily' ? '#FFFFFF' : '#6B5E55'}
+                color={frequency === 'daily' ? '#FFFFFF' : '#5F6064'}
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.freqBtnText, frequency === 'daily' && styles.freqBtnTextActive]}>
@@ -635,10 +634,10 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               style={[styles.freqBtn, frequency === 'weekdays' && styles.freqBtnActive]}
               onPress={() => setFrequency('weekdays')}
             >
-              <Ionicons
+              <Icon
                 name="calendar-outline"
                 size={16}
-                color={frequency === 'weekdays' ? '#FFFFFF' : '#6B5E55'}
+                color={frequency === 'weekdays' ? '#FFFFFF' : '#5F6064'}
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.freqBtnText, frequency === 'weekdays' && styles.freqBtnTextActive]}>
@@ -694,10 +693,10 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               onPress={() => setAutoApprove(false)}
               activeOpacity={0.8}
             >
-              <Ionicons
+              <Icon
                 name={!autoApprove ? 'shield-checkmark' : 'shield-outline'}
                 size={18}
-                color={!autoApprove ? '#8C331A' : '#6B7280'}
+                color={!autoApprove ? '#0E6B2C' : '#6B7280'}
                 style={{ marginRight: 8 }}
               />
               <View style={{ flex: 1 }}>
@@ -715,7 +714,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
               onPress={() => setAutoApprove(true)}
               activeOpacity={0.8}
             >
-              <Ionicons
+              <Icon
                 name={autoApprove ? 'flash' : 'flash-outline'}
                 size={18}
                 color={autoApprove ? '#059669' : '#6B7280'}
@@ -748,7 +747,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 onPress={() => setUseGlobalNotif(!useGlobalNotif)}
                 activeOpacity={0.8}
               >
-                <Ionicons
+                <Icon
                   name={useGlobalNotif ? 'checkmark-circle' : 'ellipse-outline'}
                   size={18}
                   color={useGlobalNotif ? '#059669' : '#9CA3AF'}
@@ -772,7 +771,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   activeOpacity={0.7}
                 >
                   <View style={styles.customTimingLeft}>
-                    <Ionicons name="time-outline" size={17} color="#8C331A" style={{ marginRight: 8 }} />
+                    <Icon name="time-outline" size={17} color="#0E6B2C" style={{ marginRight: 8 }} />
                     <View>
                       <Text style={styles.customTimingLabel}>Order Generation Time</Text>
                       <Text style={styles.customTimingHelp}>Time to create today's order batch</Text>
@@ -780,7 +779,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   </View>
                   <View style={styles.customTimingBadge}>
                     <Text style={styles.customTimingBadgeText}>{formatDisplayTime(customGenTime)}</Text>
-                    <Ionicons name="pencil" size={12} color="#8C331A" style={{ marginLeft: 4 }} />
+                    <Icon name="pencil" size={12} color="#0E6B2C" style={{ marginLeft: 4 }} />
                   </View>
                 </TouchableOpacity>
 
@@ -791,7 +790,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   activeOpacity={0.7}
                 >
                   <View style={styles.customTimingLeft}>
-                    <Ionicons name="notifications-outline" size={17} color="#059669" style={{ marginRight: 8 }} />
+                    <Icon name="notifications-outline" size={17} color="#059669" style={{ marginRight: 8 }} />
                     <View>
                       <Text style={styles.customTimingLabel}>Owner Notification Time</Text>
                       <Text style={styles.customTimingHelp}>Batch review alert to owner</Text>
@@ -799,7 +798,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   </View>
                   <View style={styles.customTimingBadge}>
                     <Text style={styles.customTimingBadgeText}>{formatDisplayTime(customOwnerTime)}</Text>
-                    <Ionicons name="pencil" size={12} color="#8C331A" style={{ marginLeft: 4 }} />
+                    <Icon name="pencil" size={12} color="#0E6B2C" style={{ marginLeft: 4 }} />
                   </View>
                 </TouchableOpacity>
 
@@ -810,7 +809,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   activeOpacity={0.7}
                 >
                   <View style={styles.customTimingLeft}>
-                    <Ionicons name="bicycle-outline" size={17} color="#2563EB" style={{ marginRight: 8 }} />
+                    <Icon name="bicycle-outline" size={17} color="#2563EB" style={{ marginRight: 8 }} />
                     <View>
                       <Text style={styles.customTimingLabel}>Partner Notification Time</Text>
                       <Text style={styles.customTimingHelp}>Dispatch alert to assigned driver</Text>
@@ -818,7 +817,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                   </View>
                   <View style={styles.customTimingBadge}>
                     <Text style={styles.customTimingBadgeText}>{formatDisplayTime(customPartnerTime)}</Text>
-                    <Ionicons name="pencil" size={12} color="#8C331A" style={{ marginLeft: 4 }} />
+                    <Icon name="pencil" size={12} color="#0E6B2C" style={{ marginLeft: 4 }} />
                   </View>
                 </TouchableOpacity>
               </View>
@@ -842,7 +841,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 </TouchableOpacity>
               </View>
 
-              <View style={[styles.notifSwitchRow, { borderTopWidth: 1, borderTopColor: '#F3EFEA', paddingTop: 10 }]}>
+              <View style={[styles.notifSwitchRow, { borderTopWidth: 1, borderTopColor: '#FFFFFF', paddingTop: 10 }]}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.notifSwitchTitle}>Delivery Partner Notification</Text>
                   <Text style={styles.notifSwitchSub}>Alert partner when delivery generated</Text>
@@ -897,7 +896,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
             <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
             <>
-              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Icon name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
               <Text style={styles.saveBtnText}>
                 {isEditing ? 'Update Recurring Template' : 'Save Recurring Template'}
               </Text>
@@ -921,13 +920,13 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 onPress={() => setCustomerModalVisible(false)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.modalSearchRow}>
               <View style={styles.modalSearchBox}>
-                <Ionicons name="search-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
+                <Icon name="search-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
                 <TextInput
                   style={styles.modalSearchInput}
                   placeholder="Search name or mobile..."
@@ -940,7 +939,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 style={styles.modalAddCustomerBtn}
                 onPress={() => setShowAddCustomerModal(true)}
               >
-                <Ionicons name="person-add" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+                <Icon name="person-add" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
                 <Text style={styles.modalAddCustomerBtnText}>New</Text>
               </TouchableOpacity>
             </View>
@@ -965,7 +964,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                     <Text style={styles.custRowPhone}>{item.phone || 'No phone recorded'}</Text>
                   </View>
                   {selectedCustomerId === item.id && (
-                    <Ionicons name="checkmark-circle" size={18} color="#8C331A" />
+                    <Icon name="checkmark-circle" size={18} color="#0E6B2C" />
                   )}
                 </TouchableOpacity>
               )}
@@ -1001,12 +1000,12 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                 onPress={() => setAddModalVisible(false)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
             <View style={[styles.modalSearchBox, { marginBottom: 10 }]}>
-              <Ionicons name="search-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
+              <Icon name="search-outline" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
               <TextInput
                 style={styles.modalSearchInput}
                 placeholder="Search active products by name..."
@@ -1042,10 +1041,10 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
                         isAlreadySelected && styles.addBadgeSelected,
                       ]}
                     >
-                      <Ionicons
+                      <Icon
                         name={isAlreadySelected ? 'checkmark' : 'add'}
                         size={14}
-                        color={isAlreadySelected ? '#059669' : '#8C331A'}
+                        color={isAlreadySelected ? '#059669' : '#0E6B2C'}
                       />
                       <Text
                         style={[
@@ -1110,7 +1109,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   formHeader: {
     flexDirection: 'row',
@@ -1119,7 +1118,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   headerBackBtn: {
     width: 36,
@@ -1167,14 +1166,14 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     marginBottom: 8,
   },
   custAvatar: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1250,8 +1249,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   freqBtnActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   freqBtnText: {
     fontSize: 12,
@@ -1279,8 +1278,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
   dayChipActive: {
-    backgroundColor: '#FAF0EB',
-    borderColor: '#8C331A',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#0E6B2C',
   },
   dayChipText: {
     fontSize: 11,
@@ -1288,7 +1287,7 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   dayChipTextActive: {
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   approvalConfigRow: {
     gap: 8,
@@ -1304,8 +1303,8 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   approvalOptionActive: {
-    borderColor: '#8C331A',
-    backgroundColor: '#FAF0EB',
+    borderColor: '#0E6B2C',
+    backgroundColor: '#FFFFFF',
   },
   approvalOptionTitle: {
     fontSize: 13,
@@ -1313,7 +1312,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   approvalOptionTitleActive: {
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   approvalOptionDesc: {
     fontSize: 11,
@@ -1331,7 +1330,7 @@ const styles = StyleSheet.create({
   addMiniAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -1339,7 +1338,7 @@ const styles = StyleSheet.create({
   addMiniActionText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginLeft: 2,
   },
   emptyProductsCard: {
@@ -1406,7 +1405,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   numericTextInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 6,
@@ -1430,7 +1429,7 @@ const styles = StyleSheet.create({
   lineTotalText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginTop: 2,
   },
   removeBtn: {
@@ -1481,7 +1480,7 @@ const styles = StyleSheet.create({
   summaryTotalVal: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   bottomFixedFooter: {
     position: 'absolute',
@@ -1490,12 +1489,12 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
+    borderTopColor: '#E4E5E9',
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
   saveBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 10,
     height: 46,
     flexDirection: 'row',
@@ -1566,7 +1565,7 @@ const styles = StyleSheet.create({
   modalAddCustomerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 8,
     paddingHorizontal: 10,
     height: 38,
@@ -1584,7 +1583,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   customerRowItemActive: {
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     paddingHorizontal: 8,
   },
@@ -1592,14 +1591,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   custAvatarSmallText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   custRowName: {
     fontSize: 13,
@@ -1635,7 +1634,7 @@ const styles = StyleSheet.create({
   addBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -1646,7 +1645,7 @@ const styles = StyleSheet.create({
   addBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginLeft: 2,
   },
   // Phase 2A Notification Schedule Styles
@@ -1666,11 +1665,11 @@ const styles = StyleSheet.create({
   notifScheduleTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   notifScheduleDesc: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   globalToggleBtn: {
@@ -1699,12 +1698,12 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
   },
   customTimingsHeader: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginBottom: 8,
     letterSpacing: 0.5,
   },
@@ -1714,7 +1713,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
+    borderBottomColor: '#FFFFFF',
   },
   customTimingLeft: {
     flexDirection: 'row',
@@ -1725,19 +1724,19 @@ const styles = StyleSheet.create({
   customTimingLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   customTimingHelp: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 1,
   },
   customTimingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1745,13 +1744,13 @@ const styles = StyleSheet.create({
   customTimingBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   notifSwitchesContainer: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
   },
   notifSwitchRow: {
     flexDirection: 'row',
@@ -1762,11 +1761,11 @@ const styles = StyleSheet.create({
   notifSwitchTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   notifSwitchSub: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 1,
   },
   notifSwitchPill: {

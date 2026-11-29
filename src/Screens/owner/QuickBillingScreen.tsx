@@ -2,20 +2,17 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
   Image,
   Modal,
   FlatList,
-  ScrollView,
   ActivityIndicator,
   Platform,
-  Alert,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import Toast from 'react-native-toast-message';
 import { useApp } from '../../context/AppContext';
 import billingService, { BillingCustomer } from '../../services/billing.service';
@@ -25,7 +22,6 @@ import draftService, { DraftInvoice } from '../../services/draft.service';
 import { CustomDialog, ConfirmDialog, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
 import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
 import productService, { BackendProduct } from '../../services/product.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 const TEA_IMAGES: { [key: string]: string } = {
   'Masala Chai':
@@ -66,12 +62,12 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
   // Handle Back Navigation cleanly:
   // If the navigation stack can go back, return to previous screen.
-  // Otherwise, default fallback to Billing tab.
+  // Otherwise, default fallback to Home.
   const handleGoBack = () => {
     if (navigation?.canGoBack && navigation.canGoBack()) {
       navigation.goBack();
     } else {
-      navigation.navigate('Billing');
+      navigation.navigate('Dashboard');
     }
   };
 
@@ -412,8 +408,9 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         total_billed_amount: String(routeCustomer.total_billed_amount || '0'),
         total_pending_amount: String(routeCustomer.total_pending_amount || routeCustomer.amount || '0'),
       });
-      if (routeCustomer.address && !deliveryAddress) {
-        setDeliveryAddress(routeCustomer.address);
+      if (routeCustomer.address) {
+        // functional update: don't overwrite an address the user already typed
+        setDeliveryAddress(prev => prev || routeCustomer.address);
       }
     } else if (initialCustomerId) {
       billingService
@@ -422,8 +419,8 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           const matched = custs.find(c => String(c.id) === String(initialCustomerId));
           if (matched) {
             setSelectedCustomer(matched);
-            if (matched.address && !deliveryAddress) {
-              setDeliveryAddress(matched.address);
+            if (matched.address) {
+              setDeliveryAddress(prev => prev || matched.address || '');
             }
           }
         })
@@ -461,7 +458,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     } else if (paymentStatus === 'UNPAID') {
       setReceivedAmount('0');
     }
-  }, [grandTotal]);
+  }, [grandTotal, paymentStatus]);
 
   const handleSelectPaymentStatus = (status: 'FULL' | 'PARTIAL' | 'UNPAID') => {
     setPaymentStatus(status);
@@ -978,11 +975,11 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             activeOpacity={0.7}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
+            <Icon name="arrow-back" size={22} color="#111827" />
           </TouchableOpacity>
 
           <View style={styles.teaLogoIconContainer}>
-            <Ionicons name={isOrderMode ? "cart" : "receipt"} size={16} color="#8C331A" />
+            <Icon name={isOrderMode ? "cart" : "receipt"} size={16} color="#0E6B2C" />
           </View>
           <Text style={styles.headerTitleText}>
             {isOrderMode ? 'New Order' : 'Quick Billing'}
@@ -994,10 +991,10 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           style={styles.historyBtn}
           onPress={() => navigation.navigate('Orders')}
         >
-          <Ionicons
+          <Icon
             name="receipt-outline"
             size={16}
-            color="#8C331A"
+            color="#0E6B2C"
             style={{ marginRight: 4 }}
           />
           <Text style={styles.historyBtnText}>{isOrderMode ? 'Orders' : 'Draft Bills'}</Text>
@@ -1006,7 +1003,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
       {toastConfig && (
         <View style={[styles.toastContainer, toastConfig.isError && styles.toastContainerError]}>
-          <Ionicons
+          <Icon
             name={toastConfig.isError ? 'alert-circle' : 'checkmark-circle'}
             size={20}
             color="#FFFFFF"
@@ -1017,7 +1014,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
       {loadingDraftDetail ? (
         <View style={styles.centerLoadingBox}>
-          <ActivityIndicator size="large" color="#8C331A" />
+          <ActivityIndicator size="large" color="#0E6B2C" />
           <Text style={styles.loadingDraftText}>Loading draft details...</Text>
         </View>
       ) : (
@@ -1036,7 +1033,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         <View style={styles.customerCard}>
           <View style={styles.customerInfoRow}>
             <View style={styles.customerAvatar}>
-              <Ionicons name="person" size={18} color="#8C331A" />
+              <Icon name="person" size={18} color="#0E6B2C" />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.customerName}>
@@ -1063,7 +1060,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                   onPress={() => setSelectedCustomer(null)}
                   style={styles.customerRemoveBtn}
                 >
-                  <Ionicons name="close-circle-outline" size={18} color="#EF4444" />
+                  <Icon name="close-circle-outline" size={18} color="#EF4444" />
                 </TouchableOpacity>
               </View>
             ) : (
@@ -1071,7 +1068,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                 onPress={handleOpenCustomerModal}
                 style={styles.customerSelectBtn}
               >
-                <Ionicons name="person-add-outline" size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                <Icon name="person-add-outline" size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
                 <Text style={styles.customerSelectText}>Select / Add</Text>
               </TouchableOpacity>
             )}
@@ -1081,7 +1078,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           {selectedCustomer && (
             <View style={styles.schedulingOptionsContainer}>
               <View style={styles.schedulingOptionsHeader}>
-                <Ionicons name="calendar-outline" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="calendar-outline" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.schedulingOptionsTitle}>Delivery Options for {selectedCustomer.name}</Text>
               </View>
 
@@ -1097,13 +1094,13 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                   }}
                 >
                   <View style={styles.scheduleOptionIconWrap}>
-                    <Ionicons name="repeat" size={18} color="#8C331A" />
+                    <Icon name="repeat" size={18} color="#0E6B2C" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.scheduleOptionName}>Daily Recurring Schedule</Text>
                     <Text style={styles.scheduleOptionDesc}>Multi-slot repeating daily delivery plan</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={14} color="#8C331A" />
+                  <Icon name="chevron-forward" size={14} color="#0E6B2C" />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1125,13 +1122,13 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                   }}
                 >
                   <View style={[styles.scheduleOptionIconWrap, { backgroundColor: '#F0FDF4' }]}>
-                    <Ionicons name="flash-outline" size={18} color="#16A34A" />
+                    <Icon name="flash-outline" size={18} color="#16A34A" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.scheduleOptionName}>One-Time Delivery</Text>
                     <Text style={styles.scheduleOptionDesc}>Specific date & time order without changing schedule</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={14} color="#16A34A" />
+                  <Icon name="chevron-forward" size={14} color="#16A34A" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -1175,7 +1172,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           {(!isOrderMode && selectedPartnerId) && (
             <View style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                <Ionicons name="location-outline" size={14} color="#8C331A" style={{ marginRight: 4 }} />
+                <Icon name="location-outline" size={14} color="#0E6B2C" style={{ marginRight: 4 }} />
                 <Text style={styles.orderFieldLabel}>
                   DELIVERY DESTINATION ADDRESS {selectedCustomer ? '(OPTIONAL OVERRIDE)' : '* (REQUIRED)'}
                 </Text>
@@ -1211,20 +1208,20 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               style={[styles.viewModeBtn, productViewMode === 'grid' && styles.viewModeBtnActive]}
               onPress={() => setProductViewMode('grid')}
             >
-              <Ionicons
+              <Icon
                 name="grid-outline"
                 size={16}
-                color={productViewMode === 'grid' ? '#8C331A' : '#9CA3AF'}
+                color={productViewMode === 'grid' ? '#0E6B2C' : '#9CA3AF'}
               />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.viewModeBtn, productViewMode === 'list' && styles.viewModeBtnActive]}
               onPress={() => setProductViewMode('list')}
             >
-              <Ionicons
+              <Icon
                 name="list-outline"
                 size={16}
-                color={productViewMode === 'list' ? '#8C331A' : '#9CA3AF'}
+                color={productViewMode === 'list' ? '#0E6B2C' : '#9CA3AF'}
               />
             </TouchableOpacity>
           </View>
@@ -1232,7 +1229,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
         {/* SEARCH BAR */}
         <View style={styles.searchBarContainer}>
-          <Ionicons name="search-outline" size={16} color="#9CA3AF" style={styles.searchIcon} />
+          <Icon name="search-outline" size={16} color="#9CA3AF" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search tea, snacks, beverages..."
@@ -1242,7 +1239,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           />
           {productSearchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setProductSearchQuery('')}>
-              <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+              <Icon name="close-circle" size={16} color="#9CA3AF" />
             </TouchableOpacity>
           )}
         </View>
@@ -1320,14 +1317,14 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                           style={styles.miniMinusBtn}
                           onPress={() => updateQuantity(p.id, -1)}
                         >
-                          <Ionicons name="remove" size={14} color="#8C331A" />
+                          <Icon name="remove" size={14} color="#0E6B2C" />
                         </TouchableOpacity>
                         <Text style={styles.miniQtyText}>{numQty}</Text>
                         <TouchableOpacity
                           style={styles.miniPlusBtn}
                           onPress={() => updateQuantity(p.id, 1)}
                         >
-                          <Ionicons name="add" size={14} color="#FFFFFF" />
+                          <Icon name="add" size={14} color="#FFFFFF" />
                         </TouchableOpacity>
                       </>
                     ) : (
@@ -1335,7 +1332,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                         style={styles.rowAddBtn}
                         onPress={() => updateQuantity(p.id, 1)}
                       >
-                        <Ionicons name="add" size={14} color="#8C331A" style={{ marginRight: 2 }} />
+                        <Icon name="add" size={14} color="#0E6B2C" style={{ marginRight: 2 }} />
                         <Text style={styles.rowAddBtnText}>Add</Text>
                       </TouchableOpacity>
                     )}
@@ -1350,7 +1347,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         <View style={styles.mergedBillSummaryCard}>
           <View style={styles.billHeaderRow}>
             <View style={styles.billTitleGroup}>
-              <Ionicons
+              <Icon
                 name={isOrderMode ? "receipt-outline" : "cart-outline"}
                 size={18}
                 color="#111827"
@@ -1366,7 +1363,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
             {totalItemsCount > 0 && (
               <TouchableOpacity activeOpacity={0.7} style={styles.clearAllBtn} onPress={handlePromptClearCart}>
-                <Ionicons name="trash-outline" size={14} color="#8C331A" style={{ marginRight: 4 }} />
+                <Icon name="trash-outline" size={14} color="#0E6B2C" style={{ marginRight: 4 }} />
                 <Text style={styles.clearAllBtnText}>Clear All</Text>
               </TouchableOpacity>
             )}
@@ -1426,7 +1423,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                       hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                       accessibilityLabel={`Remove ${item.name}`}
                     >
-                      <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                      <Icon name="trash-outline" size={16} color="#DC2626" />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1438,7 +1435,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           <View style={styles.slotsSectionContainer}>
             <View style={styles.slotsSectionHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="time-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="time-outline" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.slotsSectionTitle}>Scheduled Delivery Slots</Text>
                 {multiSlots.length > 0 && (
                   <View style={styles.slotsCountBadge}>
@@ -1481,7 +1478,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               </View>
 
               <View style={styles.orderNoticeBox}>
-                <Ionicons name="information-circle-outline" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="information-circle-outline" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.orderNoticeText}>
                   Order will be saved in PENDING status. No invoice is issued and no payment is collected until manually approved.
                 </Text>
@@ -1531,7 +1528,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               <View style={styles.dottedDivider} />
 
               <View style={styles.deliverySectionHeader}>
-                <Ionicons name="location" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="location" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.deliverySectionTitle}>Delivery Address & Notes</Text>
               </View>
 
@@ -1559,10 +1556,10 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               {/* Delivery Address */}
               <Text style={styles.orderFieldLabel}>DELIVERY ADDRESS *</Text>
               <View style={styles.orderAddressBox}>
-                <Ionicons
+                <Icon
                   name="location-outline"
                   size={18}
-                  color="#8C331A"
+                  color="#0E6B2C"
                   style={{ marginRight: 8, marginTop: 4 }}
                 />
                 <TextInput
@@ -1593,7 +1590,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               <View style={styles.dottedDivider} />
 
               <View style={styles.deliverySectionHeader}>
-                <Ionicons name="receipt" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="receipt" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.deliverySectionTitle}>Billing Settings</Text>
               </View>
 
@@ -1635,7 +1632,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons
+              <Icon
                 name={isOrderMode ? "bag-check-outline" : "receipt-outline"}
                 size={20}
                 color="#FFFFFF"
@@ -1663,7 +1660,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select Customer</Text>
               <TouchableOpacity onPress={() => setShowCustomerModal(false)}>
-                <Ionicons name="close" size={22} color="#6B7280" />
+                <Icon name="close" size={22} color="#6B7280" />
               </TouchableOpacity>
             </View>
 
@@ -1682,12 +1679,12 @@ export default function QuickBillingScreen({ route, navigation }: any) {
                 style={styles.newCustBtn}
                 onPress={() => setShowAddCustomerModal(true)}
               >
-                <Ionicons name="person-add" size={16} color="#FFFFFF" />
+                <Icon name="person-add" size={16} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
             {loadingCustomers ? (
-              <ActivityIndicator size="large" color="#8C331A" style={{ marginVertical: 30 }} />
+              <ActivityIndicator size="large" color="#0E6B2C" style={{ marginVertical: 30 }} />
             ) : (
               <FlatList
                 data={customersList}
@@ -1759,7 +1756,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
   },
   topHeaderBar: {
     flexDirection: 'row',
@@ -1767,7 +1764,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
   },
   backBtn: {
     paddingVertical: 4,
@@ -1782,7 +1779,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
@@ -1795,13 +1792,13 @@ const styles = StyleSheet.create({
   historyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
   },
   historyBtnText: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '700',
     fontSize: 13,
   },
@@ -1852,7 +1849,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1867,7 +1864,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   customerSelectBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
@@ -1971,14 +1968,14 @@ const styles = StyleSheet.create({
     marginRight: 0,
   },
   threeGridCardSelected: {
-    borderColor: '#8C331A',
-    backgroundColor: '#FEF9F6',
+    borderColor: '#0E6B2C',
+    backgroundColor: '#FFFFFF',
   },
   qtyBadge: {
     position: 'absolute',
     top: -6,
     right: -6,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -2026,7 +2023,7 @@ const styles = StyleSheet.create({
   threeGridCardPrice: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginTop: 2,
   },
 
@@ -2046,7 +2043,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   productListRowSelected: {
-    backgroundColor: '#FEF9F6',
+    backgroundColor: '#FFFFFF',
   },
   teaRowImage: {
     width: 44,
@@ -2071,7 +2068,7 @@ const styles = StyleSheet.create({
   productListPrice: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginTop: 2,
   },
   productListStepper: {
@@ -2081,7 +2078,7 @@ const styles = StyleSheet.create({
   rowAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
@@ -2089,7 +2086,7 @@ const styles = StyleSheet.create({
   rowAddBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
 
   mergedBillSummaryCard: {
@@ -2116,7 +2113,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   billCountBadge: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 10,
@@ -2132,7 +2129,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   clearAllBtnText: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2151,7 +2148,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
   },
   schedulingOptionsHeader: {
     flexDirection: 'row',
@@ -2161,7 +2158,7 @@ const styles = StyleSheet.create({
   schedulingOptionsTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   schedulingButtonsRow: {
     flexDirection: 'column',
@@ -2169,9 +2166,9 @@ const styles = StyleSheet.create({
   scheduleOptionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 8,
     padding: 10,
   },
@@ -2179,7 +2176,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
@@ -2240,9 +2237,9 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   billItemQtyBox: {
-    backgroundColor: '#FAF7F4',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D7CCC8',
+    borderColor: '#CDCED2',
     borderRadius: 7,
     minWidth: 75,
     height: 34,
@@ -2273,7 +2270,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 6,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2386,18 +2383,18 @@ const styles = StyleSheet.create({
   },
   grandTotalSubLabel: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   grandTotalValue: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   orderNoticeBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#FAF0EB',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     padding: 10,
     marginTop: 12,
@@ -2405,7 +2402,7 @@ const styles = StyleSheet.create({
   orderNoticeText: {
     flex: 1,
     fontSize: 11,
-    color: '#8C331A',
+    color: '#0E6B2C',
     lineHeight: 16,
     fontWeight: '500',
   },
@@ -2439,7 +2436,7 @@ const styles = StyleSheet.create({
   orderAddressBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
@@ -2469,8 +2466,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   partnerPillSelected: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   partnerPillText: {
     fontSize: 12,
@@ -2482,7 +2479,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   orderNotesInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
@@ -2524,8 +2521,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   paymentStatusTabActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   paymentStatusText: {
     fontSize: 11,
@@ -2554,7 +2551,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   paymentMethodTabActive: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   paymentMethodText: {
     fontSize: 12,
@@ -2587,7 +2584,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   receivedAmountInputEditable: {
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
     backgroundColor: '#FFFFFF',
   },
   receivedAmountInputDisabled: {
@@ -2620,7 +2617,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -2644,7 +2641,7 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   saveBillBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 12,
     paddingVertical: 14,
     flexDirection: 'row',
@@ -2699,7 +2696,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   newCustBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     padding: 9,
     borderRadius: 8,
   },
@@ -2714,12 +2711,12 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     justifyContent: 'center',
     alignItems: 'center',
   },
   itemAvatarText: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '800',
     fontSize: 13,
   },
@@ -2735,7 +2732,7 @@ const styles = StyleSheet.create({
   },
   itemCustBills: {
     fontSize: 11,
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '700',
   },
   emptyListText: {
@@ -2783,7 +2780,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalSubmitBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -2796,9 +2793,9 @@ const styles = StyleSheet.create({
   unitPriceEditWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -2806,7 +2803,7 @@ const styles = StyleSheet.create({
   unitPricePrefix: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginRight: 2,
   },
   unitPriceInput: {
@@ -2820,7 +2817,7 @@ const styles = StyleSheet.create({
   },
   unitPriceSuffix: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginLeft: 2,
   },
   /* Draft Options Styles */
@@ -2829,7 +2826,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
   },
   slotsSectionHeaderRow: {
     flexDirection: 'row',
@@ -2840,10 +2837,10 @@ const styles = StyleSheet.create({
   slotsSectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   slotsCountBadge: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 10,
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -2857,9 +2854,9 @@ const styles = StyleSheet.create({
   addSlotBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -2867,7 +2864,7 @@ const styles = StyleSheet.create({
   addSlotBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   slotsListContainer: {
     marginTop: 4,
@@ -2890,7 +2887,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   slotNumberBadge: {
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -2898,7 +2895,7 @@ const styles = StyleSheet.create({
   slotNumberText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   slotSubtotalText: {
     fontSize: 13,
@@ -2916,9 +2913,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderStyle: 'dashed',
     borderRadius: 6,
     paddingVertical: 8,
@@ -2926,7 +2923,7 @@ const styles = StyleSheet.create({
   emptySlotAddText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   slotProductRow: {
     flexDirection: 'row',
@@ -2954,7 +2951,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 4,
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2976,7 +2973,7 @@ const styles = StyleSheet.create({
   slotModifyProductsText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   draftOptionsSection: {
     marginTop: 4,
@@ -2984,7 +2981,7 @@ const styles = StyleSheet.create({
   draftInputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
@@ -3013,7 +3010,7 @@ const styles = StyleSheet.create({
   loadingDraftText: {
     marginTop: 12,
     fontSize: 13,
-    color: '#8E8278',
+    color: '#6E6F73',
     fontWeight: '600',
   },
 });

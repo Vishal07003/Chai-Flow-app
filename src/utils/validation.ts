@@ -1,6 +1,6 @@
 /**
  * Validation Utility Module
- * Chai Flow App
+ * Basant Foods App
  * 
  * Comprehensive validation helpers for form fields,
  * mobile numbers, email addresses, OTP, GSTIN, PIN codes, and amounts.

@@ -1,21 +1,21 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import orderService, { BackendOrder } from '../../services/order.service';
 import deliveryService, { BackendDelivery } from '../../services/delivery.service';
 import billingService, { BackendInvoice } from '../../services/billing.service';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import AppToast from '../../utils/toast';
 import { formatDateTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { colors } from '../../theme';
 
 export default function OrderDetailsScreen({ route, navigation }: any) {
   const initialOrder: BackendOrder | undefined = route.params?.order;
@@ -190,7 +190,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-            <Ionicons name="arrow-back" size={20} color={colors.primary} />
+            <Icon name="arrow-back" size={20} color={colors.primary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Order Details</Text>
         </View>
@@ -222,7 +222,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-            <Ionicons name="arrow-back" size={20} color={colors.primary} />
+            <Icon name="arrow-back" size={20} color={colors.primary} />
           </TouchableOpacity>
           <View>
             <Text style={styles.headerTitle}>Order #{order.id}</Text>
@@ -249,9 +249,9 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
               style={styles.profileActionBtn}
               onPress={() => {
                 navigation.navigate('CustomerDetail', {
-                  customerId: order.customer || order.customer_profile,
+                  customerId: order.customer_profile || order.customer,
                   customer: {
-                    id: order.customer || order.customer_profile,
+                    id: order.customer_profile || order.customer,
                     name: order.customer_name,
                     phone: order.customer_phone || '',
                     address: order.delivery_address || '',
@@ -265,7 +265,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
           </View>
 
           <View style={styles.customerNameRow}>
-            <Ionicons name="person-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            <Icon name="person-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
             <Text style={styles.customerName}>
               {order.customer_name}
               {order.company_name ? ` (${order.company_name})` : ''}
@@ -274,13 +274,13 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
 
           {order.customer_phone ? (
             <View style={styles.phoneChip}>
-              <Ionicons name="call-outline" size={12} color={colors.primary} style={{ marginRight: 5 }} />
+              <Icon name="call-outline" size={12} color={colors.primary} style={{ marginRight: 5 }} />
               <Text style={styles.phoneChipText}>{order.customer_phone}</Text>
             </View>
           ) : null}
 
           <View style={styles.addressRow}>
-            <Ionicons name="location-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6, marginTop: 1 }} />
+            <Icon name="location-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6, marginTop: 1 }} />
             <Text style={styles.addressText}>{order.delivery_address || 'No delivery address provided'}</Text>
           </View>
         </View>
@@ -327,12 +327,12 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
               <Text style={styles.cardSectionLabel}>ACTUAL DELIVERED QUANTITIES</Text>
               {isOwnerApproved ? (
                 <View style={styles.approvedPill}>
-                  <Ionicons name="checkmark-done" size={12} color={colors.success} style={{ marginRight: 3 }} />
+                  <Icon name="checkmark-done" size={12} color={colors.success} style={{ marginRight: 3 }} />
                   <Text style={styles.approvedPillText}>Approved by Owner</Text>
                 </View>
               ) : (
                 <View style={styles.awaitingApprovalPill}>
-                  <Ionicons name="hourglass-outline" size={12} color={colors.warning} style={{ marginRight: 3 }} />
+                  <Icon name="hourglass-outline" size={12} color={colors.warning} style={{ marginRight: 3 }} />
                   <Text style={styles.awaitingApprovalPillText}>Awaiting Approval</Text>
                 </View>
               )}
@@ -395,7 +395,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
                   <ActivityIndicator size="small" color={colors.white} />
                 ) : (
                   <>
-                    <Ionicons name="checkmark-circle" size={17} color={colors.white} style={{ marginRight: 6 }} />
+                    <Icon name="checkmark-circle" size={17} color={colors.white} style={{ marginRight: 6 }} />
                     <Text style={styles.approveBtnText}>Approve Quantities & Mark Delivered</Text>
                   </>
                 )}
@@ -423,7 +423,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
                   if (existingInvoice) {
                     navigation.navigate('InvoiceDetail', { invoice: existingInvoice });
                   } else {
-                    navigation.navigate('Billing');
+                    navigation.navigate('Invoices');
                   }
                 }}
                 activeOpacity={0.7}
@@ -433,7 +433,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
             </View>
           ) : (
             <View style={styles.noInvoiceNotice}>
-              <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} style={{ marginRight: 6 }} />
+              <Icon name="information-circle-outline" size={18} color={colors.textSecondary} style={{ marginRight: 6 }} />
               <Text style={styles.noInvoiceNoticeText}>
                 Invoice not generated yet. Eligible delivered orders are billed through Daily Billing or included in Monthly Bill.
               </Text>
@@ -449,7 +449,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
               onPress={handleCancelOrder}
               activeOpacity={0.8}
             >
-              <Ionicons name="close-circle-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
+              <Icon name="close-circle-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
               <Text style={styles.cancelBtnText}>Cancel Order</Text>
             </TouchableOpacity>
           </View>
@@ -475,7 +475,7 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E8D7CE',
+    borderBottomColor: '#D9DADE',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   headerSubtitle: {
     fontSize: 11,
@@ -531,11 +531,11 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   cardHighlight: {
     borderColor: '#FCD34D',
-    backgroundColor: '#FFFDF7',
+    backgroundColor: '#FFFFFF',
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   cardSectionLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     letterSpacing: 0.5,
   },
   profileActionBtn: {
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   profileActionText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   customerNameRow: {
     flexDirection: 'row',
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
   phoneChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   addressRow: {
     flexDirection: 'row',
@@ -634,12 +634,12 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   totalValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   approvedPill: {
     flexDirection: 'row',
@@ -674,19 +674,19 @@ const styles = StyleSheet.create({
   deliveredTable: {
     marginTop: 6,
     borderRadius: 8,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     padding: 8,
   },
   deliveredTableHeader: {
     flexDirection: 'row',
     paddingBottom: 4,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8D7CE',
+    borderBottomColor: '#D9DADE',
   },
   deliveredColHeader: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   deliveredTableRow: {
     flexDirection: 'row',
@@ -737,22 +737,22 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   viewInvoiceActionBtn: {
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   viewInvoiceActionText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   noInvoiceNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     padding: 8,
     marginTop: 6,

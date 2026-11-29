@@ -1,13 +1,17 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { BaseToast, ErrorToast, ToastConfig, ToastConfigParams } from 'react-native-toast-message';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  View,
+  StyleSheet,
+} from 'react-native';
+import { Text } from './AppText';
+import { ToastConfig, ToastConfigParams } from 'react-native-toast-message';
+import Icon from './Icon';
 
 export const toastConfig: ToastConfig = {
   success: (props: ToastConfigParams<any>) => (
     <View style={[styles.card, styles.successCard]}>
       <View style={[styles.iconContainer, styles.successIconBg]}>
-        <Ionicons name="checkmark-circle" size={22} color="#059669" />
+        <Icon name="checkmark-circle" size={22} color="#059669" />
       </View>
       <View style={styles.textContainer}>
         {props.text1 ? <Text style={styles.titleText}>{props.text1}</Text> : null}
@@ -19,7 +23,7 @@ export const toastConfig: ToastConfig = {
   error: (props: ToastConfigParams<any>) => (
     <View style={[styles.card, styles.errorCard]}>
       <View style={[styles.iconContainer, styles.errorIconBg]}>
-        <Ionicons name="alert-circle" size={22} color="#DC2626" />
+        <Icon name="alert-circle" size={22} color="#DC2626" />
       </View>
       <View style={styles.textContainer}>
         {props.text1 ? <Text style={[styles.titleText, { color: '#991B1B' }]}>{props.text1}</Text> : null}
@@ -31,10 +35,10 @@ export const toastConfig: ToastConfig = {
   info: (props: ToastConfigParams<any>) => (
     <View style={[styles.card, styles.infoCard]}>
       <View style={[styles.iconContainer, styles.infoIconBg]}>
-        <Ionicons name="information-circle" size={22} color="#8C331A" />
+        <Icon name="information-circle" size={22} color="#0E6B2C" />
       </View>
       <View style={styles.textContainer}>
-        {props.text1 ? <Text style={[styles.titleText, { color: '#8C331A' }]}>{props.text1}</Text> : null}
+        {props.text1 ? <Text style={[styles.titleText, { color: '#0E6B2C' }]}>{props.text1}</Text> : null}
         {props.text2 ? <Text style={styles.messageText}>{props.text2}</Text> : null}
       </View>
     </View>
@@ -43,7 +47,7 @@ export const toastConfig: ToastConfig = {
   warning: (props: ToastConfigParams<any>) => (
     <View style={[styles.card, styles.warningCard]}>
       <View style={[styles.iconContainer, styles.warningIconBg]}>
-        <Ionicons name="warning" size={22} color="#D97706" />
+        <Icon name="warning" size={22} color="#D97706" />
       </View>
       <View style={styles.textContainer}>
         {props.text1 ? <Text style={[styles.titleText, { color: '#B45309' }]}>{props.text1}</Text> : null}
@@ -64,7 +68,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderWidth: 1,
-    shadowColor: '#2A2421',
+    shadowColor: '#232428',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -80,7 +84,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   infoCard: {
-    borderColor: '#F3D2C7',
+    borderColor: '#D9DADE',
     backgroundColor: '#FFFFFF',
   },
   warningCard: {
@@ -102,7 +106,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2',
   },
   infoIconBg: {
-    backgroundColor: '#FDF6F3',
+    backgroundColor: '#FFFFFF',
   },
   warningIconBg: {
     backgroundColor: '#FFFBEB',

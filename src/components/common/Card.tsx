@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Image,
@@ -9,8 +8,9 @@ import {
   TextStyle,
   StyleProp,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, radius, spacing, typography, fontFamilies } from '../../theme';
+import { Text } from './AppText';
+import Icon from './Icon';
+import { colors, radius, spacing, typography } from '../../theme';
 
 export interface CardProps {
   title?: string;
@@ -73,7 +73,7 @@ export default function Card({
           </View>
         ) : icon ? (
           <View style={[styles.avatarFallback, { backgroundColor: iconBgColor }]}>
-            <Ionicons name={icon} size={22} color={iconColor} />
+            <Icon name={icon} size={22} color={iconColor} />
           </View>
         ) : null}
 
@@ -115,7 +115,7 @@ export default function Card({
             {rightElement}
           </View>
         ) : onPress ? (
-          <Ionicons name="chevron-forward" size={18} color={colors.secondaryText} />
+          <Icon name="chevron-forward" size={18} color={colors.secondaryText} />
         ) : null}
       </View>
 
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
   },
   avatarInitials: {
     fontSize: 16,
-    fontFamily: fontFamilies.bold,
     fontWeight: '700',
   },
   infoCol: {

@@ -2,10 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   Modal,
   TouchableOpacity,
-  TextInput,
   ActivityIndicator,
   Keyboard,
   Platform,
@@ -13,14 +11,14 @@ import {
   useWindowDimensions,
   ScrollView,
   BackHandler,
-  Alert,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors } from '../../theme';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
 import AppToast from '../../utils/toast';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { productService, BackendProduct } from '../../services/product.service';
 
+import { appAlert } from '../common/Dialog';
 export interface BillReviewItem {
   id?: number;
   product_id?: number | null;
@@ -315,7 +313,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
     };
 
     if (mode === 'edit_invoice') {
-      Alert.alert(
+      appAlert(
         'Confirm Invoice Correction',
         `Original Total: ₹${previousGrandTotal.toLocaleString('en-IN')}\nNew Total: ₹${newGrandTotal.toLocaleString('en-IN')}\n\nCorrection Reason:\n"${editReason.trim()}"\n\nAll existing payments and allocations will remain intact. Proceed with this correction?`,
         [
@@ -394,7 +392,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
               style={styles.closeBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="close" size={22} color="#6B7280" />
+              <Icon name="close" size={22} color="#6B7280" />
             </TouchableOpacity>
           </View>
 
@@ -410,13 +408,13 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
             {/* Delivery Metadata (Read Only Info) */}
             <View style={styles.metaInfoCard}>
               <View style={styles.metaRow}>
-                <Ionicons name="bicycle-outline" size={14} color="#8C331A" style={{ marginRight: 6 }} />
+                <Icon name="bicycle-outline" size={14} color="#0E6B2C" style={{ marginRight: 6 }} />
                 <Text style={styles.metaLabel}>Delivery Partner:</Text>
                 <Text style={styles.metaValue} numberOfLines={1}>{deliveryPartnerName || 'Assigned Driver'}</Text>
               </View>
               {(deliveryDate || deliveryTime) && (
                 <View style={[styles.metaRow, { marginTop: 4 }]}>
-                  <Ionicons name="time-outline" size={14} color="#8C331A" style={{ marginRight: 6 }} />
+                  <Icon name="time-outline" size={14} color="#0E6B2C" style={{ marginRight: 6 }} />
                   <Text style={styles.metaLabel}>Delivered At:</Text>
                   <Text style={styles.metaValue}>
                     {deliveryDate || ''} {deliveryTime || ''}
@@ -428,7 +426,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
             {/* Quantity discrepancy banner if delivered > ordered */}
             {itemsWithExcessDelivered.length > 0 && (
               <View style={styles.warningBanner}>
-                <Ionicons name="warning-outline" size={16} color="#D97706" style={{ marginRight: 6 }} />
+                <Icon name="warning-outline" size={16} color="#D97706" style={{ marginRight: 6 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.warningTitle}>Quantity Notice</Text>
                   <Text style={styles.warningSubtitle}>
@@ -498,7 +496,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
                     style={styles.trashBtn}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
-                    <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                    <Icon name="trash-outline" size={16} color="#DC2626" />
                   </TouchableOpacity>
                 </View>
               );
@@ -510,7 +508,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
               onPress={handleOpenAddProduct}
               activeOpacity={0.7}
             >
-              <Ionicons name="add-circle-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+              <Icon name="add-circle-outline" size={16} color="#0E6B2C" style={{ marginRight: 6 }} />
               <Text style={styles.addProductBtnText}>+ Add Product</Text>
             </TouchableOpacity>
 
@@ -543,8 +541,8 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
 
               {mode === 'edit_invoice' && (
                 <View style={[styles.calcRow, { marginBottom: 6 }]}>
-                  <Text style={[styles.calcLabel, { color: '#8C331A', fontWeight: '700' }]}>Original Total:</Text>
-                  <Text style={[styles.calcValue, { color: '#8C331A', fontWeight: '700' }]}>
+                  <Text style={[styles.calcLabel, { color: '#0E6B2C', fontWeight: '700' }]}>Original Total:</Text>
+                  <Text style={[styles.calcValue, { color: '#0E6B2C', fontWeight: '700' }]}>
                     ₹{(Math.max(0, (initialItems.reduce((s, it) => s + (parseFloat(it.unit_price) || 0) * (it.quantity || 0), 0)) - (parseFloat(initialDiscount || '0') || 0))).toFixed(0)}
                   </Text>
                 </View>
@@ -621,7 +619,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-done" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Icon name="checkmark-done" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
                   <Text style={styles.saveActionText}>
                     {mode === 'create_from_order'
                       ? `Save Bill (₹${grandTotal.toFixed(0)})`
@@ -664,12 +662,12 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
                   onPress={() => setShowAddProductModal(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="close" size={20} color="#6B7280" />
+                  <Icon name="close" size={20} color="#6B7280" />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.searchRow}>
-                <Ionicons name="search" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
+                <Icon name="search" size={16} color="#9CA3AF" style={{ marginRight: 6 }} />
                 <TextInput
                   style={styles.searchInput}
                   placeholder="Search products..."
@@ -680,14 +678,14 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
                 />
                 {productSearch ? (
                   <TouchableOpacity onPress={() => setProductSearch('')}>
-                    <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+                    <Icon name="close-circle" size={16} color="#9CA3AF" />
                   </TouchableOpacity>
                 ) : null}
               </View>
 
               {loadingProducts ? (
                 <View style={styles.pickerLoading}>
-                  <ActivityIndicator size="small" color="#8C331A" />
+                  <ActivityIndicator size="small" color="#0E6B2C" />
                   <Text style={styles.pickerLoadingText}>Loading products...</Text>
                 </View>
               ) : (
@@ -709,7 +707,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
                         )}
                       </View>
                       <Text style={styles.productPickerPrice}>₹{parseFloat(item.price || '0').toFixed(0)}</Text>
-                      <Ionicons name="add-circle" size={20} color="#8C331A" style={{ marginLeft: 8 }} />
+                      <Icon name="add-circle" size={20} color="#0E6B2C" style={{ marginLeft: 8 }} />
                     </TouchableOpacity>
                   )}
                   ListEmptyComponent={
@@ -755,15 +753,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8D7CE',
-    backgroundColor: '#FAF5F0',
+    borderBottomColor: '#D9DADE',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   modalSubtitle: {
     fontSize: 12,
@@ -782,12 +780,12 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   metaInfoCard: {
-    backgroundColor: '#FDF2EC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     padding: 10,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
   },
   metaRow: {
     flexDirection: 'row',
@@ -829,14 +827,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 8,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: 6,
     marginBottom: 6,
   },
   tableHeaderCol: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     letterSpacing: 0.5,
   },
   itemRow: {
@@ -864,7 +862,7 @@ const styles = StyleSheet.create({
   },
   cellInput: {
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 4,
@@ -878,7 +876,7 @@ const styles = StyleSheet.create({
   cellTotalText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   trashBtn: {
     width: 28,
@@ -892,20 +890,20 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginVertical: 8,
     borderWidth: 1,
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
     borderStyle: 'dashed',
     borderRadius: 8,
-    backgroundColor: '#FAF5F0',
+    backgroundColor: '#FFFFFF',
   },
   addProductBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   calculationCard: {
-    backgroundColor: '#FDF9F6',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 10,
     padding: 12,
     marginVertical: 10,
@@ -928,43 +926,43 @@ const styles = StyleSheet.create({
   },
   discountInput: {
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     textAlign: 'right',
     minWidth: 64,
     backgroundColor: '#FFFFFF',
   },
   calcDivider: {
     height: 1,
-    backgroundColor: '#E8D7CE',
+    backgroundColor: '#D9DADE',
     marginVertical: 8,
   },
   grandTotalLabel: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#2C1810',
+    color: '#1B1C20',
   },
   grandTotalValue: {
     fontSize: 17,
     fontWeight: '900',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   fieldLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginBottom: 6,
     letterSpacing: 0.5,
   },
   notesBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8D7CE',
+    borderColor: '#D9DADE',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -981,7 +979,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
     borderTopWidth: 1,
-    borderTopColor: '#E8D7CE',
+    borderTopColor: '#D9DADE',
     backgroundColor: '#FFFFFF',
   },
   cancelActionBtn: {
@@ -1000,7 +998,7 @@ const styles = StyleSheet.create({
   },
   saveActionBtn: {
     flex: 1.5,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1036,7 +1034,7 @@ const styles = StyleSheet.create({
   pickerTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   searchRow: {
     flexDirection: 'row',
@@ -1087,7 +1085,7 @@ const styles = StyleSheet.create({
   productPickerPrice: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   emptyList: {
     alignItems: 'center',

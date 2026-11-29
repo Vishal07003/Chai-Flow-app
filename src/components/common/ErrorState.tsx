@@ -1,6 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
+import { Text } from './AppText';
+import Icon from './Icon';
 
 interface ErrorStateProps {
   icon?: string;
@@ -20,13 +25,13 @@ export default function ErrorState({
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={36} color="#EF4444" />
+        <Icon name={icon} size={36} color="#EF4444" />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {onRetry ? (
         <TouchableOpacity style={styles.retryButton} onPress={onRetry} activeOpacity={0.8}>
-          <Ionicons name="refresh-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+          <Icon name="refresh-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
           <Text style={styles.retryText}>{retryText}</Text>
         </TouchableOpacity>
       ) : null}
@@ -67,12 +72,12 @@ const styles = StyleSheet.create({
   retryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 12,
     elevation: 2,
-    shadowColor: '#8C331A',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,

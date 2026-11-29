@@ -1,6 +1,12 @@
 import React from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { TextInput } from './AppText';
+import Icon from './Icon';
 import { colors, radius, typography } from '../../theme';
 
 export interface SearchBarProps {
@@ -21,7 +27,7 @@ export default function SearchBar({
   return (
     <View style={[styles.container, containerStyle]}>
       <View style={styles.searchBox}>
-        <Ionicons name="search-outline" size={20} color={colors.textMuted} style={styles.searchIcon} />
+        <Icon name="search-outline" size={20} color={colors.textMuted} style={styles.searchIcon} />
         <TextInput
           style={styles.input}
           placeholder={placeholder}
@@ -31,14 +37,14 @@ export default function SearchBar({
         />
         {value.length > 0 && (
           <TouchableOpacity onPress={() => onChangeText('')}>
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            <Icon name="close-circle" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         )}
       </View>
 
       {onFilterPress ? (
         <TouchableOpacity style={styles.filterBtn} activeOpacity={0.8} onPress={onFilterPress}>
-          <Ionicons name="options-outline" size={20} color={colors.primary} />
+          <Icon name="options-outline" size={20} color={colors.primary} />
         </TouchableOpacity>
       ) : null}
     </View>

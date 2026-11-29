@@ -62,7 +62,7 @@ export const locationTrackingService = {
             {
               title: 'Background Location Permission',
               message:
-                'Chai Flow tracks active deliveries continuously even when the app is backgrounded or screen locked.',
+                'Basant Foods tracks active deliveries continuously even when the app is backgrounded or screen locked.',
               buttonNeutral: 'Later',
               buttonNegative: 'Deny',
               buttonPositive: 'Allow',

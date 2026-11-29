@@ -1,21 +1,20 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../components/common/Icon';
 import { useApp } from '../context/AppContext';
 import { colors } from '../theme';
+import { useT } from '../i18n/LanguageContext';
+import { FONT_FAMILY } from '../components/common/AppText';
 
-// Owner Screens (Approved 5 Tabs: Dashboard, Customers, Orders, Billing, More)
+// Owner: Home · Orders · Customers · More
 import DashboardScreen from '../Screens/owner/DashboardScreen';
 import CustomersScreen from '../Screens/owner/CustomersScreen';
 import OrdersScreen from '../Screens/owner/OrdersScreen';
-import DailyBillsScreen from '../Screens/owner/DailyBillsScreen';
-import QuickBillingScreen from '../Screens/owner/QuickBillingScreen';
 import MoreScreen from '../Screens/owner/MoreScreen';
 
-// Delivery Partner Screens (Approved 4 Tabs: Home, My Deliveries, History, Profile)
+// Delivery partner: Today · History · Profile
 import HomeScreen from '../Screens/delivery/HomeScreen';
-import DeliveryOrdersScreen from '../Screens/delivery/OrdersScreen';
 import DeliveryHistoryScreen from '../Screens/delivery/HistoryScreen';
 import DeliveryProfileScreen from '../Screens/delivery/ProfileScreen';
 
@@ -23,10 +22,11 @@ const Tab = createBottomTabNavigator();
 
 export default function BottomTabs() {
   const { userRole } = useApp();
+  const { t } = useT();
   const isDeliveryPartner = userRole === 'DELIVERY_PARTNER';
 
-  // Unified Chai Flow Brand Identity across both Owner and Delivery Partner apps
-  const activeColor = colors.primary; // #8C331A
+  // Unified Basant Foods Brand Identity across both Owner and Delivery Partner apps
+  const activeColor = colors.primary; // #0E6B2C
 
   return (
     <Tab.Navigator
@@ -36,26 +36,23 @@ export default function BottomTabs() {
         tabBarActiveTintColor: activeColor,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          height: 75,
-          paddingBottom: 10,
-          paddingTop: 6,
+          height: 80,
+          paddingBottom: 12,
+          paddingTop: 8,
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
         },
         tabBarLabelStyle: {
-          fontSize: 9,
+          fontFamily: FONT_FAMILY,
+          fontSize: 13,
           fontWeight: '700',
-          letterSpacing: 0.3,
         },
         tabBarIcon: ({ color, focused }) => {
           let iconName = 'stats-chart-outline';
 
           switch (route.name) {
-            case 'Home':
-              iconName = focused ? 'home' : 'home-outline';
-              break;
-            case 'DeliveryOrders':
+            case 'Home': // partner "Today"
               iconName = focused ? 'bicycle' : 'bicycle-outline';
               break;
             case 'History':
@@ -65,7 +62,7 @@ export default function BottomTabs() {
               iconName = focused ? 'person' : 'person-outline';
               break;
             case 'Dashboard':
-              iconName = focused ? 'grid' : 'grid-outline';
+              iconName = focused ? 'home' : 'home-outline';
               break;
             case 'Customers':
               iconName = focused ? 'people' : 'people-outline';
@@ -73,17 +70,14 @@ export default function BottomTabs() {
             case 'Orders':
               iconName = focused ? 'cart' : 'cart-outline';
               break;
-            case 'Billing':
-              iconName = focused ? 'receipt' : 'receipt-outline';
-              break;
             case 'More':
-              iconName = focused ? 'ellipsis-horizontal-circle' : 'ellipsis-horizontal-circle-outline';
+              iconName = focused ? 'grid' : 'grid-outline';
               break;
           }
 
           return (
             <View style={styles.iconContainer}>
-              <Ionicons name={iconName} size={22} color={color} />
+              <Icon name={iconName} size={26} color={color} />
             </View>
           );
         },
@@ -94,22 +88,17 @@ export default function BottomTabs() {
           <Tab.Screen
             name="Home"
             component={HomeScreen}
-            options={{ tabBarLabel: 'HOME' }}
-          />
-          <Tab.Screen
-            name="DeliveryOrders"
-            component={DeliveryOrdersScreen}
-            options={{ tabBarLabel: 'MY DELIVERIES' }}
+            options={{ tabBarLabel: t('tab.today') }}
           />
           <Tab.Screen
             name="History"
             component={DeliveryHistoryScreen}
-            options={{ tabBarLabel: 'HISTORY' }}
+            options={{ tabBarLabel: t('tab.history') }}
           />
           <Tab.Screen
             name="DeliveryProfile"
             component={DeliveryProfileScreen}
-            options={{ tabBarLabel: 'PROFILE' }}
+            options={{ tabBarLabel: t('tab.profile') }}
           />
         </>
       ) : (
@@ -117,27 +106,22 @@ export default function BottomTabs() {
           <Tab.Screen
             name="Dashboard"
             component={DashboardScreen}
-            options={{ tabBarLabel: 'HOME' }}
-          />
-          <Tab.Screen
-            name="Customers"
-            component={CustomersScreen}
-            options={{ tabBarLabel: 'CUSTOMERS' }}
+            options={{ tabBarLabel: t('tab.home') }}
           />
           <Tab.Screen
             name="Orders"
             component={OrdersScreen}
-            options={{ tabBarLabel: 'ORDERS' }}
+            options={{ tabBarLabel: t('tab.orders') }}
           />
           <Tab.Screen
-            name="Billing"
-            component={DailyBillsScreen}
-            options={{ tabBarLabel: 'BILLING' }}
+            name="Customers"
+            component={CustomersScreen}
+            options={{ tabBarLabel: t('tab.customers') }}
           />
           <Tab.Screen
             name="More"
             component={MoreScreen}
-            options={{ tabBarLabel: 'MORE' }}
+            options={{ tabBarLabel: t('tab.more') }}
           />
         </>
       )}
@@ -149,7 +133,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    height: 26,
-    width: 26,
+    height: 30,
+    width: 30,
   },
 });

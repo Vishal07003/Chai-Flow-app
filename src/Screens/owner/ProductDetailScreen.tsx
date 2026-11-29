@@ -2,8 +2,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   Image,
   Keyboard,
@@ -14,14 +12,14 @@ import {
   PermissionsAndroid,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { CustomDialog } from '../../components/common';
 import { useApp, ProductItem } from '../../context/AppContext';
 import { productService } from '../../services/product.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export const EXACT_CATEGORIES = [
   'Snacks',
@@ -208,7 +206,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           PermissionsAndroid.PERMISSIONS.CAMERA,
           {
             title: 'Camera Permission',
-            message: 'Chai Flow requires camera access to take product photos.',
+            message: 'Basant Foods requires camera access to take product photos.',
             buttonNeutral: 'Ask Later',
             buttonNegative: 'Cancel',
             buttonPositive: 'OK',
@@ -409,7 +407,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           onPress={handleBackPress}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={22} color="#8C331A" />
+          <Icon name="arrow-back" size={22} color="#0E6B2C" />
         </TouchableOpacity>
 
         <View style={styles.headerTitleContainer}>
@@ -423,7 +421,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
       {/* Success Toast */}
       {showToast && (
         <View style={styles.toast}>
-          <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+          <Icon name="checkmark-circle" size={20} color="#FFFFFF" />
           <Text style={styles.toastText}>
             Product {isAddMode ? 'added' : 'updated'} successfully!
           </Text>
@@ -455,7 +453,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
 
               {/* Status Badge */}
               <View style={styles.imageStatusBadge}>
-                <Ionicons
+                <Icon
                   name={pendingLocalUri ? 'cloud-upload-outline' : 'checkmark-circle'}
                   size={12}
                   color="#FFFFFF"
@@ -472,12 +470,12 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                 activeOpacity={0.8}
                 accessibilityLabel="Remove image"
               >
-                <Ionicons name="trash" size={16} color="#DC2626" />
+                <Icon name="trash" size={16} color="#DC2626" />
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.emptyImageBox}>
-              <Ionicons name="image-outline" size={28} color="#C4BCB5" />
+              <Icon name="image-outline" size={28} color="#BCBDC1" />
               <Text style={styles.emptyImageText}>No product image selected</Text>
               <Text style={styles.emptyImageSub}>Upload from gallery or take a live photo</Text>
             </View>
@@ -490,7 +488,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               onPress={handleChooseFromGallery}
               activeOpacity={0.8}
             >
-              <Ionicons name="images-outline" size={15} color="#8C331A" style={{ marginRight: 5 }} />
+              <Icon name="images-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
               <Text style={styles.imageBtnText}>
                 {activePreviewUri ? 'Replace from Gallery' : 'Choose from Gallery'}
               </Text>
@@ -501,7 +499,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               onPress={handleCaptureFromCamera}
               activeOpacity={0.8}
             >
-              <Ionicons name="camera-outline" size={15} color="#8C331A" style={{ marginRight: 5 }} />
+              <Icon name="camera-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
               <Text style={styles.imageBtnText}>Open Camera</Text>
             </TouchableOpacity>
           </View>
@@ -512,7 +510,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
         <TextInput
           style={styles.input}
           placeholder="e.g. Masala Dosa, Samosa, Ginger Tea..."
-          placeholderTextColor="#A3968C"
+          placeholderTextColor="#97989C"
           value={name}
           onChangeText={setName}
         />
@@ -524,7 +522,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
             <TextInput
               style={styles.input}
               placeholder="e.g. 25"
-              placeholderTextColor="#A3968C"
+              placeholderTextColor="#97989C"
               keyboardType="numeric"
               value={price}
               onChangeText={setPrice}
@@ -541,7 +539,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               <Text style={styles.dropdownSelectedText} numberOfLines={1}>
                 {unit || 'Select Unit'}
               </Text>
-              <Ionicons name="chevron-down" size={17} color="#8E8278" />
+              <Icon name="chevron-down" size={17} color="#6E6F73" />
             </TouchableOpacity>
           </View>
         </View>
@@ -554,10 +552,10 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           activeOpacity={0.8}
         >
           <View style={styles.dropdownLeft}>
-            <Ionicons name="pricetag-outline" size={17} color="#8C331A" style={{ marginRight: 8 }} />
+            <Icon name="pricetag-outline" size={17} color="#0E6B2C" style={{ marginRight: 8 }} />
             <Text style={styles.dropdownSelectedText}>{category || 'Select Category'}</Text>
           </View>
-          <Ionicons name="chevron-down" size={19} color="#8E8278" />
+          <Icon name="chevron-down" size={19} color="#6E6F73" />
         </TouchableOpacity>
 
         {/* 4. Optional Description */}
@@ -565,7 +563,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
         <TextInput
           style={[styles.input, styles.multilineInput]}
           placeholder="Short notes or ingredients (e.g. Served with coconut chutney)"
-          placeholderTextColor="#A3968C"
+          placeholderTextColor="#97989C"
           multiline={true}
           numberOfLines={3}
           textAlignVertical="top"
@@ -589,7 +587,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
             </View>
           ) : (
             <>
-              <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Icon name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text style={styles.saveBtnText}>
                 {isAddMode ? 'Add Product' : 'Save Changes'}
               </Text>
@@ -604,7 +602,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
             style={styles.deleteBtn}
             onPress={handleDeleteProduct}
           >
-            <Ionicons name="trash-outline" size={17} color="#DC2626" style={{ marginRight: 6 }} />
+            <Icon name="trash-outline" size={17} color="#DC2626" style={{ marginRight: 6 }} />
             <Text style={styles.deleteBtnText}>Delete Product</Text>
           </TouchableOpacity>
         )}
@@ -625,7 +623,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                 onPress={() => setCategoryDropdownOpen(false)}
                 style={styles.dropdownModalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
@@ -646,7 +644,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                     activeOpacity={0.7}
                   >
                     <View style={styles.catOptionLeft}>
-                      <Ionicons
+                      <Icon
                         name={
                           cat === 'Tea' ? 'cafe-outline' :
                           cat === 'Coffee' ? 'cafe' :
@@ -654,7 +652,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                           cat === 'Tiffin' ? 'restaurant-outline' : 'cube-outline'
                         }
                         size={18}
-                        color={isSelected ? '#8C331A' : '#6B5E55'}
+                        color={isSelected ? '#0E6B2C' : '#5F6064'}
                         style={{ marginRight: 10 }}
                       />
                       <Text
@@ -668,7 +666,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                     </View>
 
                     {isSelected && (
-                      <Ionicons name="checkmark-circle" size={20} color="#8C331A" />
+                      <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
                     )}
                   </TouchableOpacity>
                 );
@@ -693,7 +691,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                 onPress={() => setUnitDropdownOpen(false)}
                 style={styles.dropdownModalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
@@ -714,10 +712,10 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                     activeOpacity={0.7}
                   >
                     <View style={styles.catOptionLeft}>
-                      <Ionicons
+                      <Icon
                         name="cube-outline"
                         size={18}
-                        color={isSelected ? '#8C331A' : '#6B5E55'}
+                        color={isSelected ? '#0E6B2C' : '#5F6064'}
                         style={{ marginRight: 10 }}
                       />
                       <Text
@@ -731,7 +729,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                     </View>
 
                     {isSelected && (
-                      <Ionicons name="checkmark-circle" size={20} color="#8C331A" />
+                      <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
                     )}
                   </TouchableOpacity>
                 );
@@ -756,24 +754,24 @@ export default function ProductDetailScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   formHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F7EFE9',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFE3D9',
+    borderColor: '#E3E4E8',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -784,13 +782,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#7A2E19',
+    color: '#013700',
     letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 1,
   },
   toast: {
@@ -821,7 +819,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     padding: 10,
     marginBottom: 10,
   },
@@ -830,7 +828,7 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#EFECE8',
+    backgroundColor: '#EAEBEF',
     marginBottom: 8,
     position: 'relative',
   },
@@ -875,22 +873,22 @@ const styles = StyleSheet.create({
     height: 92,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   emptyImageText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 4,
   },
   emptyImageSub: {
     fontSize: 10,
-    color: '#A0958D',
+    color: '#95969A',
     marginTop: 1,
   },
   imageActionButtonsRow: {
@@ -902,32 +900,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 8,
     height: 32,
   },
   cameraBtn: {
-    backgroundColor: '#FEF9F6',
-    borderColor: '#EFE3D9',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E3E4E8',
   },
   imageBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
     marginBottom: 6,
     marginTop: 6,
   },
   subPillLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#8E8278',
+    color: '#6E6F73',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
@@ -938,11 +936,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     paddingHorizontal: 14,
     height: 46,
     fontSize: 14,
-    color: '#2C201A',
+    color: '#212226',
     marginBottom: 10,
   },
   dropdownInput: {
@@ -952,7 +950,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     paddingHorizontal: 14,
     height: 46,
     marginBottom: 12,
@@ -964,7 +962,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     paddingHorizontal: 14,
     height: 46,
     marginBottom: 10,
@@ -976,7 +974,7 @@ const styles = StyleSheet.create({
   dropdownSelectedText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2C201A',
+    color: '#212226',
   },
   multilineInput: {
     height: 80,
@@ -989,27 +987,27 @@ const styles = StyleSheet.create({
   unitPill: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 5,
     marginRight: 8,
   },
   unitPillActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   unitPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#554A42',
+    color: '#4A4B4F',
   },
   unitPillTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   saveBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 12,
     height: 48,
     flexDirection: 'row',
@@ -1018,13 +1016,13 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 10,
     elevation: 2,
-    shadowColor: '#8C331A',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
   },
   saveBtnDisabled: {
-    backgroundColor: '#B5AAA2',
+    backgroundColor: '#AAABAF',
   },
   saveBtnText: {
     color: '#FFFFFF',
@@ -1070,19 +1068,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
     paddingBottom: 8,
   },
   dropdownModalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2A2421',
+    color: '#232428',
   },
   dropdownModalCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1096,7 +1094,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   categoryOptionRowActive: {
-    backgroundColor: '#FEF9F6',
+    backgroundColor: '#FFFFFF',
   },
   catOptionLeft: {
     flexDirection: 'row',
@@ -1105,10 +1103,10 @@ const styles = StyleSheet.create({
   categoryOptionText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#554A42',
+    color: '#4A4B4F',
   },
   categoryOptionTextActive: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '800',
   },
 });

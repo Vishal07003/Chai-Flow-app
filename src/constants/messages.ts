@@ -1,6 +1,6 @@
 /**
  * Centralized Application Messages & Text Constants
- * Chai Flow App
+ * Basant Foods App
  */
 
 export const AUTH_MESSAGES = {

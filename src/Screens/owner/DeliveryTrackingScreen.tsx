@@ -2,18 +2,17 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
   Linking,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import deliveryService, { BackendDelivery } from '../../services/delivery.service';
+import Icon from '../../components/common/Icon';
+import deliveryService from '../../services/delivery.service';
 import { formatTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 interface OwnerDeliveryTrackingProps {
   route: {
@@ -86,32 +85,32 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={22} color="#111827" />
+          <Icon name="arrow-back" size={22} color="#111827" />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.headerTitle}>Live Trip & Audit Log</Text>
           <Text style={styles.headerSub}>Delivery #{deliveryId}</Text>
         </View>
         <TouchableOpacity style={styles.refreshIconBtn} onPress={onRefresh}>
-          <Ionicons name="refresh" size={20} color="#8C331A" />
+          <Icon name="refresh" size={20} color="#0E6B2C" />
         </TouchableOpacity>
       </View>
 
       {loading && !trackingData ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#8C331A" />
+          <ActivityIndicator size="large" color="#0E6B2C" />
           <Text style={styles.loadingText}>Fetching live coordinates & history...</Text>
         </View>
       ) : !trackingData ? (
         <View style={styles.centerContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#9CA3AF" />
+          <Icon name="alert-circle-outline" size={48} color="#9CA3AF" />
           <Text style={styles.emptyTitle}>Delivery Not Found</Text>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#8C331A']} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0E6B2C']} />
           }
         >
           {/* Driver & Status Banner */}
@@ -147,7 +146,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
           {/* GPS Coordinates Section (Strictly Real - No Mock) */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeaderRow}>
-              <Ionicons name="locate" size={20} color="#8C331A" />
+              <Icon name="locate" size={20} color="#0E6B2C" />
               <Text style={styles.sectionTitle}>Latest GPS Coordinates</Text>
             </View>
 
@@ -191,13 +190,13 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
                     handleOpenCoordinates(trackingData.current_lat, trackingData.current_lng)
                   }
                 >
-                  <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+                  <Icon name="map-outline" size={16} color="#FFFFFF" />
                   <Text style={styles.mapActionText}>View on External Map</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.noCoordsBox}>
-                <Ionicons name="radio-outline" size={24} color="#9CA3AF" />
+                <Icon name="radio-outline" size={24} color="#9CA3AF" />
                 <Text style={styles.noCoordsTitle}>No GPS Coordinates Recorded</Text>
                 <Text style={styles.noCoordsSub}>
                   Coordinates are captured only while delivery is active in "On The Way" status.
@@ -209,7 +208,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
           {/* Location History Breadcrumbs */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeaderRow}>
-              <Ionicons name="trail-sign-outline" size={20} color="#8C331A" />
+              <Icon name="trail-sign-outline" size={20} color="#0E6B2C" />
               <Text style={styles.sectionTitle}>Recent GPS Breadcrumbs ({trackingData.location_logs?.length || 0})</Text>
             </View>
 
@@ -238,7 +237,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
           {/* Status Timeline History */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeaderRow}>
-              <Ionicons name="git-commit-outline" size={20} color="#8C331A" />
+              <Icon name="git-commit-outline" size={20} color="#0E6B2C" />
               <Text style={styles.sectionTitle}>Status Transition Timeline</Text>
             </View>
 
@@ -247,7 +246,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
                 {trackingData.status_history.map((hist: any, idx: number) => (
                   <View key={hist.id || idx} style={styles.timelineItem}>
                     <View style={styles.timelineIconWrapper}>
-                      <Ionicons name="checkmark-circle" size={16} color="#059669" />
+                      <Icon name="checkmark-circle" size={16} color="#059669" />
                       {idx < trackingData.status_history.length - 1 && (
                         <View style={styles.timelineLine} />
                       )}
@@ -280,7 +279,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
@@ -289,7 +288,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   backBtn: {
     padding: 6,
@@ -333,7 +332,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#EFECE8',
+    borderColor: '#EAEBEF',
   },
   statusRow: {
     flexDirection: 'row',
@@ -371,7 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#EFECE8',
+    borderColor: '#EAEBEF',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -422,7 +421,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#111827',
-    fontFamily: 'monospace',
   },
   timestampValue: {
     fontSize: 12,
@@ -430,7 +428,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   mapActionBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -475,13 +473,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   logCoords: {
     fontSize: 13,
     fontWeight: '600',
     color: '#374151',
-    fontFamily: 'monospace',
   },
   logTime: {
     fontSize: 11,

@@ -7,11 +7,11 @@ import React, {
   useCallback,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import offlineDeliveryService from '../services/offlineDelivery.service';
 import {
   customerService,
   productService,
   deliveryService,
-  orderService,
   scheduleService,
   profileService,
   authService,
@@ -178,45 +178,19 @@ export interface AppContextType {
   refreshBackendData: () => Promise<void>;
 
   addCustomer: (customer: Omit<Customer, 'id'>) => Promise<void> | void;
-  collectPayment: (
-    customerId: string,
-    amountToDeduct: number,
-    paymentMethod?: string,
-    notes?: string,
-  ) => Promise<void> | void;
 
   /* Invoices */
   invoices: InvoiceItem[];
   activities: ActivityItem[];
   totalRevenue: number;
-  revenueGrowth: string;
   collectionsTotal: number;
 
-  addInvoice: (
-    name: string,
-    amount: number,
-    dueDays: string,
-    fullItem?: Partial<InvoiceItem>,
-  ) => Promise<void> | void;
-  addQuickBill: (billData: {
-    customerName: string;
-    customerPhone?: string;
-    customerAddress?: string;
-    items: InvoiceLineItem[];
-    subtotal: number;
-    discount: number;
-    grandTotal: number;
-    paymentMethod: 'Cash' | 'UPI' | 'Credit';
-    paidAmount: number;
-    isWalkIn: boolean;
-  }) => Promise<InvoiceItem>;
   markInvoiceAsPaid: (id: string) => Promise<void> | void;
   collectInvoicePayment: (
     invoiceId: string,
     paidAmount: number,
     paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer',
   ) => Promise<void> | void;
-  deleteInvoice: (id: string) => Promise<void> | void;
   updateOrderDeliveryStatus: (
     orderId: string,
     status: 'Pending' | 'Out for delivery' | 'Delivered',
@@ -262,11 +236,6 @@ export interface AppContextType {
     updated: Partial<DeliveryBoyItem>,
   ) => Promise<void> | void;
   deleteDeliveryBoy: (boyId: string) => Promise<void> | void;
-  assignOrderToBoy: (boyId: string) => Promise<void> | void;
-  updateBoyStatus: (
-    boyId: string,
-    status: 'BUSY' | 'READY' | 'OFFLINE',
-  ) => Promise<void> | void;
   activeBoysCount: number;
   totalBoysCount: number;
   inTransitOrdersCount: number;
@@ -322,6 +291,24 @@ const initialPaymentHistory: PaymentRecord[] = [];
 const initialNotifications: NotificationItem[] = [];
 const STORAGE_KEY = '@chaiflow_app_state_v1';
 
+const EMPTY_PROFILE: UserProfile = {
+  fullName: '',
+  role: '',
+  phone: '',
+  email: '',
+  businessName: '',
+  address: '',
+  avatarUrl: '',
+};
+
+/** Backend role -> app role. Anything else (e.g. 'customer') may not use this app. */
+const toAppRole = (user: any): UserRole | null => {
+  const role = user?.profile?.role || (user?.is_staff ? 'owner' : null);
+  if (role === 'owner') return 'ADMIN';
+  if (role === 'delivery') return 'DELIVERY_PARTNER';
+  return null;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -338,7 +325,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>(
     initialPaymentHistory,
   );
-  const [collectionsTotal, setCollectionsTotal] = useState<number>(21550);
+  const [collectionsTotal, setCollectionsTotal] = useState<number>(0);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(initialNotifications);
 
@@ -347,18 +334,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [sortBy, setSortBy] = useState<string>('Name');
 
   /* User Profile & Side Drawer State */
-  const [userProfile, setUserProfile] = useState<UserProfile>({
-    fullName: 'Arjun Mehta',
-    role: 'Network Owner',
-    phone: '+91 1234567899',
-    email: 'arjun@chaiflow.in',
-    businessName: 'ChaiFlow Beverages',
-    address: 'Shop 14, Kirti Nagar, New Delhi',
-    avatarUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-    vehicle: 'Hero Electric Splendor',
-    plateNumber: 'KA-01-EA-9920',
-  });
+  const [userProfile, setUserProfile] = useState<UserProfile>(EMPTY_PROFILE);
 
   const updateUserProfile = async (updated: Partial<UserProfile>) => {
     const updatedProfile = await profileService.updateProfile(updated);
@@ -375,24 +351,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [userRole, setUserRole] = useState<UserRole>('ADMIN');
 
   const loginWithVerifiedUser = async (userResponse: any) => {
-    const role = userResponse?.profile?.role || (userResponse?.is_staff ? 'owner' : 'customer');
+    const appRole = toAppRole(userResponse);
+    if (!appRole) {
+      await apiClient.clearTokens();
+      throw new Error('This number is not registered as an owner or delivery partner.');
+    }
     const phone = userResponse?.profile?.phone || userMobile;
     const formattedPhone = phone?.startsWith('+91') ? phone : `+91 ${phone}`;
 
     setUserMobile(formattedPhone);
 
-    if (role === 'delivery') {
+    if (appRole === 'DELIVERY_PARTNER') {
       setUserRole('DELIVERY_PARTNER');
       setUserProfile({
         fullName: `${userResponse.first_name || ''} ${userResponse.last_name || ''}`.trim() || userResponse.username || 'Delivery Partner',
         role: 'Delivery Partner',
         phone: formattedPhone,
-        email: userResponse.email || `${userResponse.username}@chaiflow.in`,
-        businessName: 'ChaiFlow Fleet',
-        address: userResponse?.profile?.address || 'Hub Central',
-        avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(userResponse.username || 'Delivery')}&background=059669&color=FFF`,
-        vehicle: 'Hero Electric Splendor',
-        plateNumber: 'KA-01-EA-9920',
+        email: userResponse.email || '',
+        businessName: '',
+        address: userResponse?.profile?.address || '',
+        avatarUrl: userResponse?.profile?.avatar_url || '',
       });
     } else {
       setUserRole('ADMIN');
@@ -400,11 +378,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         fullName: `${userResponse.first_name || ''} ${userResponse.last_name || ''}`.trim() || userResponse.username || 'Owner',
         role: 'Network Owner',
         phone: formattedPhone,
-        email: userResponse.email || 'owner@chaiflow.in',
-        businessName: 'ChaiFlow Beverages',
-        address: userResponse?.profile?.address || 'Shop 14, Kirti Nagar, New Delhi',
-        avatarUrl:
-          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+        email: userResponse.email || '',
+        businessName: userResponse?.profile?.business_name || '',
+        address: userResponse?.profile?.address || '',
+        avatarUrl: userResponse?.profile?.avatar_url || '',
       });
     }
 
@@ -421,23 +398,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       console.log('Error during logout services cleanup:', e);
     } finally {
       setIsDrawerOpen(false);
-      setIsAuthenticated(false);
-      setUserMobile('');
-
-      // Also ensure persisted app data is updated so a restart doesn't revive isAuthenticated
-      try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          parsed.isAuthenticated = false;
-          parsed.userMobile = '';
-          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-        }
-      } catch (err) {
-        console.log('Error updating persisted logout state:', err);
-      }
+      clearSessionState();
     }
   };
+
+  /** Drop everything tied to the logged-in account so the next user on this phone sees nothing of it. */
+  const clearSessionState = () => {
+    setIsAuthenticated(false);
+    setUserMobile('');
+    setUserProfile(EMPTY_PROFILE);
+    setCustomers([]);
+    setProducts([]);
+    setDeliveryBoys([]);
+    setSchedules([]);
+    setInvoices([]);
+    setActivities([]);
+    setPaymentHistory([]);
+    setCollectionsTotal(0);
+    setNotifications([]);
+    // The persist effect rewrites STORAGE_KEY from this empty state; remove it too in case the app is killed first.
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    offlineDeliveryService.clearCache();
+  };
+
+  // An expired session anywhere in the app returns the user to login instead of failing silently.
+  useEffect(() => {
+    apiClient.onSessionExpired = clearSessionState;
+    return () => {
+      apiClient.onSessionExpired = null;
+    };
+  });
 
   // Centralized Function to re-sync all live data from Django Backend
   const refreshBackendData = useCallback(async () => {
@@ -556,15 +546,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           try {
             const currentUser = await authService.getCurrentUser();
             if (currentUser) {
-              const role = currentUser?.profile?.role || 'customer';
+              const appRole = toAppRole(currentUser);
+              if (!appRole) {
+                await apiClient.clearTokens();
+                setIsAuthenticated(false);
+                return;
+              }
               const phone = currentUser?.profile?.phone || userMobile;
               const formattedPhone = phone?.startsWith('+91') ? phone : `+91 ${phone}`;
 
-              if (role === 'delivery') {
-                setUserRole('DELIVERY_PARTNER');
-              } else {
-                setUserRole('ADMIN');
-              }
+              setUserRole(appRole);
               setUserMobile(formattedPhone);
               setIsAuthenticated(true);
 
@@ -584,9 +575,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
                 try {
                   const refreshedUser = await authService.getCurrentUser();
                   if (refreshedUser) {
-                    const role = refreshedUser?.profile?.role || 'customer';
-                    setUserRole(role === 'delivery' ? 'DELIVERY_PARTNER' : 'ADMIN');
-                    setIsAuthenticated(true);
+                    const appRole = toAppRole(refreshedUser);
+                    if (appRole) {
+                      setUserRole(appRole);
+                      setIsAuthenticated(true);
+                    } else {
+                      await apiClient.clearTokens();
+                      setIsAuthenticated(false);
+                    }
                   }
                 } catch {
                   // Failed to fetch user with refreshed token
@@ -671,7 +667,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const totalRevenue = useMemo(() => {
     return invoices.reduce((sum, item) => sum + (item.numericAmount || 0), 0);
   }, [invoices]);
-  const revenueGrowth = '+12%';
 
   /* Calculated Customer Stats */
   const totalOutstanding = useMemo(() => {
@@ -726,244 +721,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     ]);
   };
 
-  const collectPayment = async (
-    customerId: string,
-    amountToDeduct: number,
-    paymentMethod: string = 'cash',
-    notes?: string,
-  ) => {
-    // Authoritative backend payment collection with FIFO allocation
-    try {
-      await billingService.collectCustomerPayment(customerId, {
-        amount: amountToDeduct,
-        method: paymentMethod.toLowerCase(),
-        notes: notes || `Direct payment collection`,
-      });
-    } catch (err) {
-      console.log('Error in billingService.collectCustomerPayment, trying fallback:', err);
-      try {
-        await customerService.collectPayment(customerId, amountToDeduct);
-      } catch (e2) {
-        console.log('Fallback customerService.collectPayment error:', e2);
-      }
-    }
 
-    // Single source of truth: re-sync all live balances, invoices, and totals from backend
-    await refreshBackendData();
 
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#3B82F6',
-        title: 'Payment Collected',
-        subtitle: `₹${amountToDeduct.toLocaleString()} via ${paymentMethod.toUpperCase()}`,
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
-  };
 
-  const addInvoice = async (
-    name: string,
-    amount: number,
-    dueDays: string,
-    fullItem?: Partial<InvoiceItem>,
-  ) => {
-    const newInv = await billingService.createInvoiceLegacy(
-      name,
-      amount,
-      dueDays,
-      fullItem,
-    );
-
-    setInvoices(prev => [newInv, ...prev]);
-
-    setCustomers(prev => {
-      const existing = prev.find(
-        c => c.name.toLowerCase() === name.toLowerCase(),
-      );
-      if (existing) {
-        return prev.map(c =>
-          c.id === existing.id ? { ...c, amount: c.amount + amount } : c,
-        );
-      } else {
-        return [
-          {
-            id: Date.now().toString(),
-            name,
-            address: fullItem?.customerAddress || 'New Customer Address',
-            amount,
-            deliveryStatus: dueDays,
-            hasDot: true,
-            initials: name
-              .split(' ')
-              .map(n => n[0])
-              .join('')
-              .toUpperCase(),
-          },
-          ...prev,
-        ];
-      }
-    });
-
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#F59E0B',
-        title: 'New Invoice Created',
-        subtitle: `${newInv.invoiceNo} for ${name} (${newInv.amount})`,
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
-  };
-
-  const addQuickBill = async (billData: {
-    customerName: string;
-    customerPhone?: string;
-    customerAddress?: string;
-    items: InvoiceLineItem[];
-    subtotal: number;
-    discount: number;
-    grandTotal: number;
-    paymentMethod: 'Cash' | 'UPI' | 'Credit';
-    paidAmount: number;
-    isWalkIn: boolean;
-  }): Promise<InvoiceItem> => {
-    const isPaidOnSpot = billData.paidAmount >= billData.grandTotal;
-    const isPartial =
-      billData.paidAmount > 0 && billData.paidAmount < billData.grandTotal;
-    const remainingDue = Math.max(0, billData.grandTotal - billData.paidAmount);
-
-    const dueStatusText = isPaidOnSpot
-      ? 'Paid on Spot'
-      : isPartial
-        ? `Partially Paid (₹${remainingDue.toLocaleString()} due)`
-        : 'Counter Credit';
-
-    const status: 'PAID' | 'PENDING' = isPaidOnSpot ? 'PAID' : 'PENDING';
-
-    const newInv = await billingService.createQuickBillLegacy({
-      name: billData.customerName,
-      customerPhone:
-        billData.customerPhone || (billData.isWalkIn ? '' : '+91 98765 00000'),
-      customerAddress:
-        billData.customerAddress ||
-        (billData.isWalkIn ? 'Counter Walk-in' : 'Local Market Area'),
-      numericAmount: billData.grandTotal,
-      subtotal: billData.subtotal,
-      tax: 0,
-      due: dueStatusText,
-      status: status,
-      items: billData.items,
-      notes: `Counter Quick Bill (${billData.paymentMethod}) - Discount: ₹${billData.discount}`,
-    });
-
-    setInvoices(prev => [newInv, ...prev]);
-
-    if (billData.paidAmount > 0) {
-      const mappedMethod: 'UPI / GPay' | 'Cash' | 'Bank Transfer' =
-        billData.paymentMethod === 'UPI'
-          ? 'UPI / GPay'
-          : billData.paymentMethod === 'Credit'
-            ? 'Bank Transfer'
-            : 'Cash';
-
-      setCollectionsTotal(prev => prev + billData.paidAmount);
-      setPaymentHistory(prev => [
-        {
-          id: `pay-${Date.now()}`,
-          customerName: billData.customerName,
-          amount: billData.paidAmount,
-          method: mappedMethod,
-          date: 'Today',
-          time: 'Just now',
-          status: 'SUCCESS',
-          refNo: `QBC-${newInv.invoiceNo || newInv.id}`,
-        },
-        ...prev,
-      ]);
-    }
-
-    if (!billData.isWalkIn && remainingDue > 0) {
-      setCustomers(prev => {
-        const existing = prev.find(
-          c => c.name.toLowerCase() === billData.customerName.toLowerCase(),
-        );
-        if (existing) {
-          return prev.map(c =>
-            c.id === existing.id ? { ...c, amount: c.amount + remainingDue } : c,
-          );
-        } else {
-          return [
-            {
-              id: Date.now().toString(),
-              name: billData.customerName,
-              address: billData.customerAddress || 'Counter Customer',
-              amount: remainingDue,
-              deliveryStatus: dueStatusText,
-              hasDot: true,
-            },
-            ...prev,
-          ];
-        }
-      });
-    }
-
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#059669',
-        title: `Quick Bill Created (${newInv.invoiceNo})`,
-        subtitle: `₹${billData.grandTotal.toLocaleString()} for ${billData.customerName
-          } [${billData.paymentMethod}]`,
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
-
-    if (billData.items && billData.items.length > 0) {
-      setProducts(prev =>
-        prev.map(p => {
-          const itemInBill = billData.items.find(
-            i => i.name.toLowerCase() === p.name.toLowerCase() || i.id === p.id,
-          );
-          if (itemInBill) {
-            const currentStock = p.stockNumber ?? 100;
-            const updatedStock = Math.max(0, currentStock - itemInBill.qty);
-            return {
-              ...p,
-              stockNumber: updatedStock,
-              stock: `${updatedStock} units left`,
-              isLowStock: updatedStock <= 15,
-            };
-          }
-          return p;
-        }),
-      );
-    }
-
-    return newInv;
-  };
-
+  // Errors propagate to the caller so a failed payment is never shown as paid.
   const markInvoiceAsPaid = async (id: string) => {
-    try {
-      const inv = invoices.find(i => i.id === id);
-      const remainingDue =
-        inv?.pendingAmount !== undefined
-          ? inv.pendingAmount
-          : inv?.numericAmount ||
-          (inv?.amount ? parseFloat(inv.amount.replace(/[^0-9.]/g, '')) : 0);
+    const inv = invoices.find(i => i.id === id);
+    const remainingDue =
+      inv?.pendingAmount !== undefined
+        ? inv.pendingAmount
+        : inv?.numericAmount ||
+        (inv?.amount ? parseFloat(inv.amount.replace(/[^0-9.]/g, '')) : 0);
 
-      if (remainingDue > 0) {
-        await billingService.addPayment(id, {
-          amount: remainingDue,
-          method: 'cash',
-          notes: 'Full payment settlement',
-        });
-      }
-    } catch (err) {
-      console.log('Error marking invoice as paid on backend:', err);
+    if (remainingDue > 0) {
+      await billingService.addPayment(id, {
+        amount: remainingDue,
+        method: 'cash',
+        notes: 'Full payment settlement',
+      });
     }
 
     // Refresh single source of truth from backend
@@ -977,18 +752,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   ) => {
     if (paidAmount <= 0) return;
 
-    // 1. Authoritative Backend Payment Collection
-    try {
-      const mappedMethod: 'cash' | 'online' =
-        paymentMethod === 'Cash' ? 'cash' : 'online';
-      await billingService.addPayment(invoiceId, {
-        amount: paidAmount,
-        method: mappedMethod,
-        notes: `Invoice payment via ${paymentMethod}`,
-      });
-    } catch (err) {
-      console.log('Error adding payment to invoice on backend:', err);
-    }
+    // 1. Authoritative backend payment. Errors propagate: no 'payment received' activity for a failed payment.
+    const mappedMethod: 'cash' | 'online' =
+      paymentMethod === 'Cash' ? 'cash' : 'online';
+    await billingService.addPayment(invoiceId, {
+      amount: paidAmount,
+      method: mappedMethod,
+      notes: `Invoice payment via ${paymentMethod}`,
+    });
 
     // 2. Synchronize all balances, invoices, customer debts & stats from backend
     await refreshBackendData();
@@ -1020,10 +791,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const deleteInvoice = async (id: string) => {
-    await billingService.deleteInvoiceLegacy(id);
-    setInvoices(prev => prev.filter(inv => inv.id !== id));
-  };
 
   const updateOrderDeliveryStatus = async (
     orderId: string,
@@ -1091,7 +858,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setActivities(prev => [
       {
         id: `act-${Date.now()}`,
-        color: '#8C331A',
+        color: '#0E6B2C',
         title: 'New Product Added',
         subtitle: `${product.name} (${product.stock})`,
         time: 'Just now',
@@ -1199,37 +966,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     ]);
   };
 
-  const assignOrderToBoy = async (boyId: string) => {
-    try {
-      await deliveryService.updateDeliveryBoy(boyId, { status: 'BUSY' });
-    } catch (e) {
-      console.log('Error updating partner status on assign:', e);
-    }
-    setDeliveryBoys(prev =>
-      prev.map(boy => {
-        if (boy.id === boyId) {
-          return {
-            ...boy,
-            status: 'BUSY',
-            location: 'En route to customer',
-            progress: 20,
-          };
-        }
-        return boy;
-      }),
-    );
-
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#8C331A',
-        title: 'Order Assigned',
-        subtitle: 'New delivery assigned to fleet',
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
-  };
 
   const updateDeliveryBoy = async (
     boyId: string,
@@ -1256,34 +992,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     ]);
   };
 
-  const updateBoyStatus = async (
-    boyId: string,
-    status: 'BUSY' | 'READY' | 'OFFLINE',
-  ) => {
-    try {
-      await deliveryService.updateDeliveryBoy(boyId, { status });
-    } catch (e) {
-      console.log('Error updating fleet status:', e);
-    }
-    setDeliveryBoys(prev =>
-      prev.map(boy => {
-        if (boy.id === boyId) {
-          return {
-            ...boy,
-            status,
-            location:
-              status === 'READY'
-                ? 'At Hub'
-                : status === 'BUSY'
-                  ? 'En route'
-                  : 'Offline',
-            progress: status === 'BUSY' ? 50 : 0,
-          };
-        }
-        return boy;
-      }),
-    );
-  };
 
   /* Schedule Actions */
   const addSchedule = async (newSch: Omit<ScheduleItem, 'id'>) => {
@@ -1411,17 +1119,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setSortBy,
         refreshBackendData,
         addCustomer,
-        collectPayment,
         invoices,
         activities,
         totalRevenue,
-        revenueGrowth,
         collectionsTotal,
-        addInvoice,
-        addQuickBill,
         markInvoiceAsPaid,
         collectInvoicePayment,
-        deleteInvoice,
         updateOrderDeliveryStatus,
         assignOrderPartner,
         paymentHistory,
@@ -1451,8 +1154,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         addDeliveryBoy,
         updateDeliveryBoy,
         deleteDeliveryBoy,
-        assignOrderToBoy,
-        updateBoyStatus,
         activeBoysCount,
         totalBoysCount,
         inTransitOrdersCount,

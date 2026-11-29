@@ -2,23 +2,21 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   Image,
   Keyboard,
   ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import Header from '../../components/common/Header';
 import { CustomDialog } from '../../components/common';
 import { useApp } from '../../context/AppContext';
 import { validation } from '../../utils/validation';
 import { AppToast } from '../../utils/toast';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export default function AddDeliveryBoyScreen({ navigation }: any) {
   const { addDeliveryBoy } = useApp();
@@ -174,12 +172,12 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
               <Image source={{ uri: profilePhotoUri }} style={styles.avatarImg} />
             ) : (
               <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person-outline" size={38} color="#8C331A" />
+                <Icon name="person-outline" size={38} color="#0E6B2C" />
               </View>
             )}
 
             <View style={styles.cameraIconCircle}>
-              <Ionicons name="camera" size={14} color="#FFFFFF" />
+              <Icon name="camera" size={14} color="#FFFFFF" />
             </View>
           </TouchableOpacity>
           <Text style={styles.avatarHelpText}>
@@ -192,11 +190,11 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
           {/* 2. Full Name Input */}
           <Text style={styles.label}>FULL NAME *</Text>
           <View style={styles.inputWrapper}>
-            <Ionicons name="person-outline" size={18} color="#7A6A60" style={styles.inputIcon} />
+            <Icon name="person-outline" size={18} color="#6C6D71" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="e.g. Suresh Patel"
-              placeholderTextColor="#A09085"
+              placeholderTextColor="#929397"
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
@@ -207,12 +205,12 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
           {/* 3. Mobile Number Input (+91 prefix) */}
           <Text style={[styles.label, { marginTop: 14 }]}>MOBILE NUMBER *</Text>
           <View style={styles.inputWrapper}>
-            <Ionicons name="call-outline" size={18} color="#7A6A60" style={styles.inputIcon} />
+            <Icon name="call-outline" size={18} color="#6C6D71" style={styles.inputIcon} />
             <Text style={styles.countryCode}>+91</Text>
             <TextInput
               style={styles.input}
               placeholder="10-digit mobile number"
-              placeholderTextColor="#A09085"
+              placeholderTextColor="#929397"
               keyboardType="phone-pad"
               maxLength={10}
               value={phone}
@@ -223,7 +221,7 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
 
           {/* Helper notice */}
           <View style={styles.noticeBox}>
-            <Ionicons name="information-circle-outline" size={16} color="#059669" />
+            <Icon name="information-circle-outline" size={16} color="#059669" />
             <Text style={styles.noticeText}>
               Delivery partner will verify this mobile number using SMS OTP during their first login.
             </Text>
@@ -241,7 +239,7 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
             ) : (
               <>
                 <Text style={styles.submitBtnText}>Create Delivery Partner</Text>
-                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={styles.btnIcon} />
+                <Icon name="arrow-forward" size={18} color="#FFFFFF" style={styles.btnIcon} />
               </>
             )}
           </TouchableOpacity>
@@ -264,7 +262,7 @@ export default function AddDeliveryBoyScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -287,7 +285,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: '#FDEEEB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
@@ -298,7 +296,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     width: 28,
     height: 28,
     borderRadius: 14,
@@ -310,7 +308,7 @@ const styles = StyleSheet.create({
   avatarHelpText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#7C6E65',
+    color: '#6F7074',
     marginTop: 8,
   },
   card: {
@@ -318,8 +316,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
-    shadowColor: '#8C331A',
+    borderColor: '#E4E5E9',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
@@ -329,16 +327,16 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#5C4A3E',
+    color: '#4C4D51',
     letterSpacing: 0.8,
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF7F4',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E8DED6',
+    borderColor: '#DEDFE3',
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 48,
@@ -349,13 +347,13 @@ const styles = StyleSheet.create({
   countryCode: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#2C1E18',
+    color: '#202125',
     marginRight: 8,
   },
   input: {
     flex: 1,
     fontSize: 14,
-    color: '#2C1E18',
+    color: '#202125',
     fontWeight: '600',
     padding: 0,
   },
@@ -378,21 +376,21 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   submitBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 12,
     height: 48,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 20,
-    shadowColor: '#8C331A',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
     elevation: 3,
   },
   submitBtnDisabled: {
-    backgroundColor: '#C5A496',
+    backgroundColor: '#AAABAF',
   },
   submitBtnText: {
     color: '#FFFFFF',

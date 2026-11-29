@@ -2,14 +2,13 @@ import React from 'react';
 import {
   Modal,
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, typography, radius, spacing, shadows } from '../theme';
+import { Text } from './common/AppText';
+import Icon from './common/Icon';
 
 export interface ReportsExportDialogProps {
   visible: boolean;
@@ -78,7 +77,7 @@ export function ReportsExportDialog({
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               activeOpacity={0.7}
             >
-              <Ionicons name="close" size={22} color="#6B5E55" />
+              <Icon name="close" size={22} color="#5F6064" />
             </TouchableOpacity>
           )}
 
@@ -86,24 +85,24 @@ export function ReportsExportDialog({
           <View style={styles.iconContainer}>
             {status === 'loading' && (
               <View style={[styles.iconCircle, styles.loadingCircle]}>
-                <ActivityIndicator size="small" color="#8C331A" />
+                <ActivityIndicator size="small" color="#0E6B2C" />
               </View>
             )}
             {status === 'success' && (
               <View style={[styles.iconCircle, styles.successCircle]}>
-                <Ionicons
+                <Icon
                   name={isPdf ? 'document-text' : 'stats-chart'}
                   size={28}
                   color={isPdf ? '#DC2626' : '#16865B'}
                 />
                 <View style={styles.badge}>
-                  <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                  <Icon name="checkmark" size={12} color="#FFFFFF" />
                 </View>
               </View>
             )}
             {status === 'error' && (
               <View style={[styles.iconCircle, styles.errorCircle]}>
-                <Ionicons name="alert-circle" size={32} color="#DC2626" />
+                <Icon name="alert-circle" size={32} color="#DC2626" />
               </View>
             )}
           </View>
@@ -131,7 +130,7 @@ export function ReportsExportDialog({
           {status === 'success' && (
             <View style={styles.fileInfoCard}>
               <View style={styles.fileIconBox}>
-                <Ionicons
+                <Icon
                   name={isPdf ? 'document-text-outline' : 'grid-outline'}
                   size={22}
                   color={isPdf ? '#DC2626' : '#16865B'}
@@ -139,7 +138,7 @@ export function ReportsExportDialog({
               </View>
               <View style={styles.fileDetails}>
                 <Text style={styles.fileName} numberOfLines={1} ellipsizeMode="middle">
-                  {filename || `ChaiFlow_Report.${isPdf ? 'pdf' : 'xlsx'}`}
+                  {filename || `BasantFoods_Report.${isPdf ? 'pdf' : 'xlsx'}`}
                 </Text>
                 <Text style={styles.fileMeta}>
                   {formatBytes(fileSize)} • Ready for Download & Share
@@ -169,7 +168,7 @@ export function ReportsExportDialog({
                     disabled={downloadingToPublic}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="eye-outline" size={17} color="#2C201A" style={{ marginRight: 6 }} />
+                    <Icon name="eye-outline" size={17} color="#212226" style={{ marginRight: 6 }} />
                     <Text style={styles.openBtnText}>Preview / Open PDF</Text>
                   </TouchableOpacity>
                 )}
@@ -185,7 +184,7 @@ export function ReportsExportDialog({
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
                       <>
-                        <Ionicons
+                        <Icon
                           name="download-outline"
                           size={17}
                           color="#FFFFFF"
@@ -202,7 +201,7 @@ export function ReportsExportDialog({
                     disabled={downloadingToPublic}
                     activeOpacity={0.8}
                   >
-                    <Ionicons
+                    <Icon
                       name="share-social-outline"
                       size={17}
                       color="#FFFFFF"
@@ -227,7 +226,7 @@ export function ReportsExportDialog({
                     onPress={onRetry}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="refresh-outline" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Icon name="refresh-outline" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
                     <Text style={styles.downloadBtnText}>Retry</Text>
                   </TouchableOpacity>
                 )}
@@ -250,7 +249,7 @@ const styles = StyleSheet.create({
   },
   card: {
     position: 'relative',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     width: '100%',
     maxWidth: 380,
@@ -278,7 +277,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3EDE6',
+    backgroundColor: '#ECEDF1',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -293,14 +292,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingCircle: {
-    backgroundColor: '#F5ECE5',
+    backgroundColor: '#ECEDF1',
     borderWidth: 2,
-    borderColor: '#E8DCCE',
+    borderColor: '#DCDDE1',
   },
   successCircle: {
     backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
     position: 'relative',
   },
   badge: {
@@ -324,13 +323,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
     textAlign: 'center',
     marginBottom: 6,
   },
   subtitle: {
     fontSize: 13,
-    color: '#6B5E55',
+    color: '#5F6064',
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 14,
@@ -341,7 +340,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EAE3DA',
+    borderColor: '#E2E3E7',
     padding: 12,
     width: '100%',
     marginVertical: 14,
@@ -350,7 +349,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 8,
-    backgroundColor: '#F7F2EB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -361,12 +360,12 @@ const styles = StyleSheet.create({
   fileName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
     marginBottom: 3,
   },
   fileMeta: {
     fontSize: 11,
-    color: '#8A7E75',
+    color: '#7F8084',
     fontWeight: '500',
   },
   errorText: {
@@ -397,14 +396,14 @@ const styles = StyleSheet.create({
   },
   openBtn: {
     width: '100%',
-    backgroundColor: '#FAF0E6',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
   },
   openBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   loadingPlaceholder: {
     paddingVertical: 8,
@@ -414,7 +413,7 @@ const styles = StyleSheet.create({
   },
   loadingTip: {
     fontSize: 12,
-    color: '#8A7E75',
+    color: '#7F8084',
     fontWeight: '600',
   },
   actionBtn: {
@@ -435,7 +434,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   shareBtn: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   shareBtnText: {
     fontSize: 13.5,
@@ -445,11 +444,11 @@ const styles = StyleSheet.create({
   cancelBtn: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D4C9BF',
+    borderColor: '#C9CACE',
   },
   cancelBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
 });

@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
@@ -10,24 +8,35 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Vibration,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import ChaiFlowHeader from '../../components/common/ChaiFlowHeader';
+import BrandHeader from '../../components/common/BrandHeader';
+import SpeakButton from '../../components/common/SpeakButton';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/auth.service';
 import { validation } from '../../utils/validation';
 import { AppToast } from '../../utils/toast';
-import { colors, typography, spacing, radius, shadows } from '../../theme';
+import { useT } from '../../i18n/LanguageContext';
+import { colors } from '../../theme';
+import { authStyles as s } from './authStyles';
 
 interface VerifyOtpScreenProps {
   navigation?: any;
   route?: any;
 }
 
-export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenProps) {
+const OTP_LENGTH = 6;
+
+export default function VerifyOtpScreen({
+  navigation,
+  route,
+}: VerifyOtpScreenProps) {
   const { userMobile, loginWithVerifiedUser } = useApp();
-  const phone = route?.params?.phone || userMobile.replace(/\D/g, '').slice(-10);
+  const { t } = useT();
+  const phone =
+    route?.params?.phone || userMobile.replace(/\D/g, '').slice(-10);
   const initialSessionId = route?.params?.sessionId || '';
   const initialCooldown = route?.params?.cooldownSeconds || 60;
 
@@ -57,14 +66,19 @@ export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenPr
     return () => clearTimeout(focusTimeout);
   }, []);
 
+  const fail = (message: string) => {
+    Vibration.vibrate(300);
+    AppToast.error('', message);
+  };
+
   const handleOtpChange = (text: string) => {
-    const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+    const cleaned = text.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH);
     setOtp(cleaned);
   };
 
   const handleVerify = async () => {
-    if (!validation.isValidOtp(otp, 6)) {
-      AppToast.error('Invalid OTP', 'Please enter a complete 6-digit verification code.');
+    if (!validation.isValidOtp(otp, OTP_LENGTH)) {
+      fail(t('otp.help'));
       return;
     }
 
@@ -73,23 +87,24 @@ export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenPr
       // Calls unified verify endpoint; backend detects role and returns authenticated user
       const res = await authService.verifyOtpUnified(phone, otp, sessionId);
       if (res.success && res.user) {
-        AppToast.success('Login Successful', `Welcome back, ${res.user.first_name || res.user.username}!`);
         await loginWithVerifiedUser(res.user);
+        AppToast.success(
+          t('otp.welcome', {
+            name: res.user.first_name || res.user.username,
+          }),
+        );
       } else {
-        AppToast.error('Verification Failed', 'Incorrect or expired OTP.');
+        fail(t('otp.wrong'));
       }
     } catch (err: any) {
-      const errorMsg = err?.message || 'Verification failed. Please check the code and try again.';
-      AppToast.error('Invalid OTP', errorMsg);
+      fail(err?.message || t('otp.wrong'));
     } finally {
       setIsVerifying(false);
     }
   };
 
   const handleChangeNumber = () => {
-    if (navigation) {
-      navigation.goBack();
-    }
+    navigation?.goBack();
   };
 
   const handleResend = async () => {
@@ -103,12 +118,12 @@ export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenPr
         setTimer(res.cooldown_seconds || 60);
         setOtp('');
         hiddenInputRef.current?.focus();
-        AppToast.success('OTP Resent via SMS', res.message || 'A new 6-digit verification code has been sent via SMS.');
+        AppToast.success(t('login.codeSent'));
       } else {
-        AppToast.error('Resend Failed', res.message || 'Please wait before requesting again.');
+        fail(res.message || t('otp.resendFailed'));
       }
     } catch (err: any) {
-      AppToast.error('SMS Resend Error', err?.message || 'Failed to resend SMS OTP.');
+      fail(err?.message || t('otp.resendFailed'));
     } finally {
       setIsResending(false);
     }
@@ -117,7 +132,7 @@ export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenPr
   const formatTimer = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   // Masked phone: +91 98XXX XX210
@@ -127,303 +142,157 @@ export default function VerifyOtpScreen({ navigation, route }: VerifyOtpScreenPr
       ? `+91 ${cleanPhone.slice(0, 2)}XXX XX${cleanPhone.slice(-3)}`
       : `+91 ${cleanPhone}`;
 
+  const isComplete = otp.length === OTP_LENGTH;
+  const canResend = timer === 0 && !isResending;
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={s.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <KeyboardAvoidingView
-        style={styles.keyboardAvoiding}
+        style={s.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+          contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          {/* 1. Chai Flow Branding */}
-          <ChaiFlowHeader />
+          <BrandHeader onBack={handleChangeNumber} />
 
-          {/* 2. Compact Top-Aligned Header & SMS Notice */}
-          <View style={styles.headingSection}>
-            <Text style={styles.title}>Enter Verification Code</Text>
-            <Text style={styles.subtitle}>
-              We've sent a 6-digit SMS verification code to{' '}
-              <Text style={styles.phoneHighlight}>{maskedPhone}</Text>
+          <Text style={s.title}>{t('otp.title')}</Text>
+          <View style={styles.sentRow}>
+            <Text style={[s.subtitle, styles.sentText]}>
+              {t('otp.sentTo', { phone: maskedPhone })}
             </Text>
-
-            {/* 3. Edit Phone Number Action */}
-            <TouchableOpacity
-              style={styles.changeNumberRow}
-              onPress={handleChangeNumber}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="pencil-sharp" size={13} color="#8C331A" />
-              <Text style={styles.changeNumberText}>Edit Phone Number</Text>
-            </TouchableOpacity>
+            <SpeakButton text={t('otp.help')} />
           </View>
 
-          {/* 4. OTP Input Card (Higher on screen, directly below headings) */}
-          <View style={styles.card}>
-            <Text style={styles.label}>ENTER 6-DIGIT CODE</Text>
-
-            {/* 6 Visual Digit Boxes with reliable hidden input */}
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={() => hiddenInputRef.current?.focus()}
-              style={styles.otpBoxesRow}
-            >
-              {[0, 1, 2, 3, 4, 5].map(index => {
-                const digit = otp[index] || '';
-                const isCurrent = isFocused && index === Math.min(otp.length, 5);
-                const isFilled = !!digit;
-
-                return (
-                  <View
-                    key={index}
-                    style={[
-                      styles.otpBox,
-                      isCurrent && styles.otpBoxActive,
-                      isFilled && styles.otpBoxFilled,
-                    ]}
-                  >
-                    <Text style={styles.otpDigitText}>{digit}</Text>
-                  </View>
-                );
-              })}
-            </TouchableOpacity>
-
-            {/* Hidden, accessible single TextInput for Android auto-fill & paste */}
-            <TextInput
-              ref={hiddenInputRef}
-              style={styles.hiddenInput}
-              value={otp}
-              onChangeText={handleOtpChange}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-              keyboardType="number-pad"
-              maxLength={6}
-              textContentType="oneTimeCode"
-              autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-              editable={!isVerifying}
-              caretHidden={true}
-            />
-
-            {/* 5. Verify & Continue Button */}
-            <TouchableOpacity
-              style={[styles.verifyButton, (isVerifying || otp.length < 6) && styles.verifyButtonDisabled]}
-              onPress={handleVerify}
-              activeOpacity={0.8}
-              disabled={isVerifying || otp.length < 6}
-            >
-              {isVerifying ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <>
-                  <Text style={styles.verifyButtonText}>Verify & Continue</Text>
-                  <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={styles.verifyIcon} />
-                </>
-              )}
-            </TouchableOpacity>
-
-            {/* 6. Resend OTP Action & Timer */}
-            <View style={styles.resendContainer}>
-              <Text style={styles.resendLabel}>Didn't receive the code?</Text>
-              <TouchableOpacity
-                onPress={handleResend}
-                disabled={timer > 0 || isResending}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.resendText,
-                    (timer > 0 || isResending) && styles.resendTextDisabled,
-                  ]}
+          {/* 6 boxes drawn over one hidden input (keeps SMS auto-fill & paste working) */}
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => hiddenInputRef.current?.focus()}
+            style={styles.boxes}
+            accessibilityLabel={t('otp.title')}
+          >
+            {Array.from({ length: OTP_LENGTH }).map((_, index) => {
+              const digit = otp[index] || '';
+              const isCurrent =
+                isFocused && index === Math.min(otp.length, OTP_LENGTH - 1);
+              return (
+                <View
+                  key={index}
+                  style={[s.field, styles.box, isCurrent && s.fieldFocused]}
                 >
-                  {isResending
-                    ? 'Sending...'
-                    : timer > 0
-                      ? `Resend in ${formatTimer(timer)}`
-                      : 'Resend OTP'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+                  <Text style={styles.digit}>{digit}</Text>
+                </View>
+              );
+            })}
+          </TouchableOpacity>
 
-          {/* 7. Security Helper Text */}
-          <View style={styles.footer}>
-            <Ionicons name="shield-checkmark-outline" size={15} color="#8C7C72" />
-            <Text style={styles.footerText}>Secure OTP verification</Text>
-          </View>
+          <TextInput
+            ref={hiddenInputRef}
+            style={styles.hiddenInput}
+            value={otp}
+            onChangeText={handleOtpChange}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            keyboardType="number-pad"
+            maxLength={OTP_LENGTH}
+            textContentType="oneTimeCode"
+            autoComplete={
+              Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'
+            }
+            editable={!isVerifying}
+            caretHidden={true}
+            onSubmitEditing={isComplete ? handleVerify : undefined}
+          />
+
+          <TouchableOpacity
+            onPress={handleResend}
+            disabled={!canResend}
+            style={styles.resend}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canResend }}
+          >
+            <Text style={[styles.resendText, !canResend && styles.resendMuted]}>
+              {isResending
+                ? t('otp.sending')
+                : timer > 0
+                ? t('otp.resendIn', { time: formatTimer(timer) })
+                : t('otp.resend')}
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
+
+        <View style={s.footer}>
+          <TouchableOpacity
+            style={[
+              s.primary,
+              (!isComplete || isVerifying) && s.primaryDisabled,
+            ]}
+            onPress={handleVerify}
+            activeOpacity={0.85}
+            disabled={isVerifying || !isComplete}
+            accessibilityRole="button"
+            accessibilityLabel={t('otp.verify')}
+            accessibilityState={{ disabled: !isComplete, busy: isVerifying }}
+          >
+            {isVerifying ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={s.primaryText}>{t('otp.verify')}</Text>
+            )}
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboardAvoiding: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xl,
-  },
-  headingSection: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  title: {
-    ...typography.display,
-    fontFamily: 'Inter-Black',
-    fontWeight: '900',
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    ...typography.body,
-    fontFamily: 'Inter-Regular',
-    color: colors.textSecondary,
-    lineHeight: 18,
-    marginBottom: spacing.xs,
-  },
-  phoneHighlight: {
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  changeNumberRow: {
+  sentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: 2,
-  },
-  changeNumberText: {
-    ...typography.caption,
-    fontFamily: 'Inter-Bold',
-    color: colors.primary,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    ...shadows.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  label: {
-    ...typography.caption,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: colors.textPrimary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.md,
-    textAlign: 'center',
-  },
-  otpBoxesRow: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: spacing.lg,
   },
-  otpBox: {
-    width: 44,
-    height: 50,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
+  sentText: {
+    flex: 1,
+  },
+  boxes: {
+    marginTop: 28,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  box: {
+    flex: 1,
+    paddingHorizontal: 0,
     justifyContent: 'center',
   },
-  otpBoxActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  otpBoxFilled: {
-    borderColor: colors.primary,
-    backgroundColor: '#FAF4ED',
-  },
-  otpDigitText: {
-    ...typography.heading1,
-    fontFamily: 'Inter-Black',
-    fontWeight: '800',
+  digit: {
+    fontSize: 26,
+    fontWeight: '600',
     color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
   hiddenInput: {
     position: 'absolute',
     width: 1,
     height: 1,
-    opacity: 0.01,
+    opacity: 0,
   },
-  verifyButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
+  resend: {
+    alignSelf: 'flex-start',
+    minHeight: 48,
     justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  verifyButtonDisabled: {
-    backgroundColor: '#C5A496',
-  },
-  verifyButtonText: {
-    color: colors.white,
-    ...typography.body,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  verifyIcon: {
-    marginLeft: spacing.xs,
-  },
-  resendContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.md,
-  },
-  resendLabel: {
-    ...typography.caption,
-    fontFamily: 'Inter-Medium',
-    color: colors.textSecondary,
-    marginRight: 6,
+    marginTop: 16,
   },
   resendText: {
-    ...typography.caption,
-    fontFamily: 'Inter-Bold',
+    fontSize: 17,
+    fontWeight: '600',
     color: colors.primary,
-    fontWeight: '800',
   },
-  resendTextDisabled: {
-    color: colors.textMuted,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
-  },
-  footerText: {
-    ...typography.caption,
-    fontFamily: 'Inter-Medium',
+  resendMuted: {
     color: colors.textSecondary,
-    marginLeft: 6,
+    fontWeight: '500',
   },
 });

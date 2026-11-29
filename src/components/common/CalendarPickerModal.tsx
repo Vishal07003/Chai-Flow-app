@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   Modal,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text } from './AppText';
+import Icon from './Icon';
 
 interface CalendarPickerModalProps {
   visible: boolean;
@@ -110,20 +110,20 @@ export default function CalendarPickerModal({
               <Text style={styles.subtitle}>Asia/Kolkata Calendar</Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={22} color="#6B5E55" />
+              <Icon name="close" size={22} color="#5F6064" />
             </TouchableOpacity>
           </View>
 
           {/* Month / Year Navigator */}
           <View style={styles.monthNav}>
             <TouchableOpacity onPress={handlePrevMonth} style={styles.navBtn} activeOpacity={0.7}>
-              <Ionicons name="chevron-back" size={18} color="#8C331A" />
+              <Icon name="chevron-back" size={18} color="#0E6B2C" />
             </TouchableOpacity>
             <Text style={styles.monthTitle}>
               {MONTH_NAMES[currentMonth]} {currentYear}
             </Text>
             <TouchableOpacity onPress={handleNextMonth} style={styles.navBtn} activeOpacity={0.7}>
-              <Ionicons name="chevron-forward" size={18} color="#8C331A" />
+              <Icon name="chevron-forward" size={18} color="#0E6B2C" />
             </TouchableOpacity>
           </View>
 
@@ -219,11 +219,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   subtitle: {
     fontSize: 11,
-    color: '#8A7E75',
+    color: '#7F8084',
     marginTop: 1,
   },
   monthNav: {
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     marginBottom: 8,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     paddingHorizontal: 8,
   },
@@ -244,12 +244,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E8E1D9',
+    borderColor: '#E0E1E5',
   },
   monthTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   weekRow: {
     flexDirection: 'row',
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 11,
     fontWeight: '700',
-    color: '#8A7E75',
+    color: '#7F8084',
   },
   grid: {
     flexDirection: 'row',
@@ -279,14 +279,14 @@ const styles = StyleSheet.create({
     marginVertical: 1,
   },
   dayCellSelected: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   dayCellDisabled: {
     opacity: 0.25,
   },
   dayText: {
     fontSize: 13,
-    color: '#2C201A',
+    color: '#212226',
     fontWeight: '600',
   },
   dayTextSelected: {
@@ -294,14 +294,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   dayTextDisabled: {
-    color: '#A09489',
+    color: '#949599',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     marginTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#FAF8F5',
+    borderTopColor: '#FFFFFF',
     paddingTop: 10,
   },
   cancelBtn: {
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   cancelBtnText: {
-    color: '#6B5E55',
+    color: '#5F6064',
     fontSize: 13,
     fontWeight: '600',
   },

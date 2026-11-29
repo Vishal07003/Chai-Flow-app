@@ -1,5 +1,10 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
+import { Text } from '../common/AppText';
 
 type CategoryChipProps = {
   categories?: string[];
@@ -81,10 +86,10 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   activeChip: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   inactiveChip: {
-    backgroundColor: '#EFECE8',
+    backgroundColor: '#EAEBEF',
   },
   chipText: {
     fontSize: 14,
@@ -94,6 +99,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   inactiveText: {
-    color: '#554A42',
+    color: '#4A4B4F',
   },
 });

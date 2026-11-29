@@ -1,954 +1,410 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  StyleSheet,
-  ScrollView,
   View,
-  Text,
-  TextInput,
+  FlatList,
   TouchableOpacity,
-  Image,
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableWithoutFeedback,
-  Keyboard,
-  Linking,
+  ActivityIndicator,
   RefreshControl,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { Header, FloatingButton, EmptyState } from '../../components/common';
-import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
-import { CollectPaymentModal, type CollectPaymentFormData } from '../../components/payment';
-import AppToast from '../../utils/toast';
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
+import { Text, TextInput } from '../../components/common/AppText';
+import Icon from '../../components/common/Icon';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import Sheet from '../../components/common/Sheet';
+import {
+  billingService,
+  BillingCustomer,
+} from '../../services/billing.service';
+import { useT } from '../../i18n/LanguageContext';
+import { AppToast } from '../../utils/toast';
+import { rupees, toNumber } from '../../utils/money';
+import { colors } from '../../theme';
 
-import { useApp, Customer } from '../../context/AppContext';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+type Filter = 'all' | 'due';
 
-const filterTabs = ['All', 'Due Today', 'Defaulters'];
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .map(w => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
+/** Owner customer list: who owes what, biggest dues first. */
 export default function CustomersScreen() {
   const navigation = useNavigation<any>();
-  const {
-    customers,
-    filteredCustomers,
-    totalOutstanding,
-    outstandingCustomerCount,
-    collectionsTotal,
-    searchQuery,
-    setSearchQuery,
-    activeFilter,
-    setActiveFilter,
-    sortBy,
-    setSortBy,
-    refreshBackendData,
-    addCustomer,
-    collectPayment,
-  } = useApp();
-
-  // Pull to refresh state
+  const route = useRoute<any>();
+  const { t, pick } = useT();
+  const [customers, setCustomers] = useState<BillingCustomer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', phone: '', address: '' });
+  const [saving, setSaving] = useState(false);
 
-  // Sync on screen focus
+  // Home's "Total due" opens this tab already filtered to customers who owe money.
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
-      refreshBackendData();
-    });
-    return unsubscribe;
-  }, [navigation, refreshBackendData]);
+    if (route.params?.filter === 'due') setFilter('due');
+  }, [route.params?.filter]);
 
-  const onRefresh = React.useCallback(async () => {
-    setRefreshing(true);
-    await refreshBackendData();
-    setRefreshing(false);
-  }, [refreshBackendData]);
+  const load = useCallback(async () => {
+    try {
+      const list = await billingService.getCustomers();
+      setCustomers(Array.isArray(list) ? list : []);
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('home.loadFailed'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [t]);
 
-  // Modal State for Add Customer
-  const [addModalVisible, setAddModalVisible] = useState(false);
-
-  // Modal State for Collect Payment
-  const [collectModalVisible, setCollectModalVisible] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
-    null,
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
-  const [payAmountInput, setPayAmountInput] = useState('');
-  const [payMethod, setPayMethod] = useState<
-    'UPI' | 'Cash' | 'Bank Transfer' | 'Cheque'
-  >('UPI');
 
-  // Modal State for Financial Reports
-  const [reportsModalVisible, setReportsModalVisible] = useState(false);
-
-  const handleAddCustomerSubmit = async (data: AddCustomerFormData) => {
-    await addCustomer({
-      name: data.name,
-      phone: data.phone,
-      address: data.address || 'Local Area',
-      amount: data.openingBalance || 0,
-      openingBalance: data.openingBalance || 0,
-      deliveryStatus: 'Last delivery: Just now',
-      hasDot: (data.openingBalance || 0) > 0,
-      isOverdue: false,
-    });
-    setAddModalVisible(false);
-  };
-
-  const handleOpenCollectModal = (customer?: Customer) => {
-    if (customer) {
-      setSelectedCustomer(customer);
-      setPayAmountInput(customer.amount.toString());
-    } else {
-      const firstDue = filteredCustomers.find(c => c.amount > 0);
-      if (firstDue) {
-        setSelectedCustomer(firstDue);
-        setPayAmountInput(firstDue.amount.toString());
+  const { rows, totalDue, dueCount } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let total = 0;
+    let count = 0;
+    for (const c of customers) {
+      const due = toNumber(c.total_pending_amount);
+      if (due > 0) {
+        total += due;
+        count++;
       }
     }
-    setCollectModalVisible(true);
-  };
-
-  const handleCollectSubmit = async (data: CollectPaymentFormData) => {
-    if (!selectedCustomer) return;
-    setCollectModalVisible(false);
-    try {
-      await collectPayment(selectedCustomer.id, data.amount, undefined, data.notes);
-      AppToast.success(
-        'Payment Recorded',
-        `₹${data.amount} recorded for ${selectedCustomer.name}`
+    const list = customers
+      .filter(c => filter === 'all' || toNumber(c.total_pending_amount) > 0)
+      .filter(
+        c =>
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          (c.name_hi || '').includes(query.trim()) ||
+          (c.phone || '').includes(q),
+      )
+      .sort(
+        (a, b) =>
+          toNumber(b.total_pending_amount) - toNumber(a.total_pending_amount) ||
+          a.name.localeCompare(b.name),
       );
+    return { rows: list, totalDue: total, dueCount: count };
+  }, [customers, query, filter]);
+
+  const saveCustomer = async () => {
+    if (!form.name.trim()) return;
+    setSaving(true);
+    try {
+      const created = await billingService.createCustomer({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+      });
+      setAddOpen(false);
+      setForm({ name: '', phone: '', address: '' });
+      AppToast.success(t('cust.saved'));
+      navigation.navigate('CustomerDetail', {
+        customerId: created.id,
+        customer: created,
+      });
     } catch (err: any) {
-      AppToast.error('Payment Error', err?.message || 'Failed to record payment.');
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const toggleSortBy = () => {
-    setSortBy(sortBy === 'Name' ? 'Amount' : 'Name');
-  };
-
-  const handleViewReports = () => {
-    navigation.navigate('Reports');
-  };
-
-  const handleSendReminder = (customer: Customer) => {
-    const text = `Hello ${
-      customer.name
-    }, your pending balance is ₹${customer.amount.toLocaleString()}. Please clear it via ChaiFlow. Thank you!`;
-    const encoded = encodeURIComponent(text);
-    const whatsappUrl = `whatsapp://send?phone=+919876543210&text=${encoded}`;
-
-    Linking.canOpenURL(whatsappUrl)
-      .then(supported => {
-        if (supported) {
-          Linking.openURL(whatsappUrl);
-        } else {
-          Linking.openURL(`sms:+919876543210?body=${encoded}`);
+  const renderRow = ({ item }: { item: BillingCustomer }) => {
+    const due = toNumber(item.total_pending_amount);
+    const name = pick(item.name, item.name_hi);
+    return (
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() =>
+          navigation.navigate('CustomerDetail', {
+            customerId: item.id,
+            customer: item,
+          })
         }
-      })
-      .catch(() => {
-        Linking.openURL(`sms:+919876543210?body=${encoded}`);
-      });
+        activeOpacity={0.7}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initialsOf(item.name)}</Text>
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          {item.phone ? <Text style={styles.meta}>{item.phone}</Text> : null}
+        </View>
+        {due > 0 ? (
+          <View style={styles.right}>
+            <Text style={styles.dueAmount}>{rupees(due)}</Text>
+            <Text style={styles.dueLabel}>{t('cust.due')}</Text>
+          </View>
+        ) : (
+          <Text style={styles.paid}>{t('cust.paidUp')}</Text>
+        )}
+      </TouchableOpacity>
+    );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Fixed Header */}
-      <Header title="Customers" />
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader
+        title={t('tab.customers')}
+        subtitle={
+          dueCount > 0
+            ? t('cust.totalDue', { amount: rupees(totalDue), n: dueCount })
+            : undefined
+        }
+      />
 
-      {/* Sticky Top Filter & Search Bar Container */}
-      <View style={styles.stickySearchContainer}>
-        {/* Dynamic Search Bar */}
-        <View style={styles.searchBar}>
-          <Ionicons
-            name="search-outline"
-            size={18}
-            color="#888"
-            style={styles.searchIcon}
-          />
-          <TextInput
-            placeholder="Search customers by name or area..."
-            placeholderTextColor="#988E85"
-            style={styles.searchInput}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#999" />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Dynamic Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {filterTabs.map(tab => {
-            const isActive = activeFilter === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                activeOpacity={0.8}
-                onPress={() => setActiveFilter(tab)}
-                style={[
-                  styles.filterChip,
-                  isActive ? styles.activeChip : styles.inactiveChip,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    isActive ? styles.activeChipText : styles.inactiveChipText,
-                  ]}
-                >
-                  {tab}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+      <View style={styles.search}>
+        <Icon name="search" size={22} color={colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('cust.search')}
+          placeholderTextColor={colors.textMuted}
+          autoCorrect={false}
+          accessibilityLabel={t('cust.search')}
+        />
       </View>
 
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        enableOnAndroid={true}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#8C331A"
-            colors={['#8C331A']}
-          />
-        }
-      >
-        {/* Dynamic Total Outstanding Card */}
-        <View style={styles.outstandingCard}>
-          <Text style={styles.cardHeaderTitle}>TOTAL AMOUNT DUE</Text>
-          <View style={styles.amountRow}>
-            <Text style={styles.amountText}>
-              ₹{totalOutstanding.toLocaleString()}
-            </Text>
-            <Text style={styles.subAmountText}>
-              {' '}
-              from {outstandingCustomerCount} customers
-            </Text>
-          </View>
-
-          {/* Action Buttons inside Card */}
-          <View style={styles.cardActionsRow}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.collectBtn}
-              onPress={() => navigation.navigate('PendingPayments')}
-            >
-              <Text style={styles.collectBtnText}>Collect Payments</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.reportsBtn}
-              onPress={handleViewReports}
-            >
-              <Text style={styles.reportsBtnText}>View Reports</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Decorative graphic background bubble */}
-          <View style={styles.cardBubbleGraphic} />
-        </View>
-
-        {/* Section Header Row */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>
-            CUSTOMERS LIST ({filteredCustomers.length})
-          </Text>
+      <View style={styles.filters}>
+        {(['all', 'due'] as Filter[]).map(f => (
           <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.sortButton}
-            onPress={toggleSortBy}
+            key={f}
+            style={[styles.chip, filter === f && styles.chipOn]}
+            onPress={() => setFilter(f)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === f }}
           >
-            <Text style={styles.sortText}>Sort by: </Text>
-            <Text style={styles.sortValueText}>{sortBy}</Text>
+            <Text style={[styles.chipText, filter === f && styles.chipTextOn]}>
+              {f === 'all' ? t('cust.all') : t('cust.owes')}
+            </Text>
           </TouchableOpacity>
-        </View>
+        ))}
+      </View>
 
-        {/* Dynamic Customers List */}
-        {filteredCustomers.length === 0 ? (
-          <EmptyState
-            icon="people-outline"
-            title="No Matching Customers"
-            subtitle="Try adjusting your search query or filter."
-          />
-        ) : (
-          filteredCustomers.map(item => (
-            <TouchableOpacity
-              key={item.id}
-              activeOpacity={0.8}
-              style={styles.customerCard}
-              onPress={() =>
-                navigation.navigate('CustomerDetail', { customer: item })
-              }
-            >
-              {/* Avatar */}
-              {item.avatarUrl ? (
-                <Image
-                  source={{ uri: item.avatarUrl }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarInitials}>{item.initials}</Text>
-                </View>
-              )}
+      {loading ? (
+        <ActivityIndicator
+          style={styles.loader}
+          size="large"
+          color={colors.primary}
+        />
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={c => String(c.id)}
+          renderItem={renderRow}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
+          }
+          ListEmptyComponent={
+            <Text style={styles.empty}>{t('cust.none')}</Text>
+          }
+        />
+      )}
 
-              {/* Middle Info */}
-              <View style={styles.infoContainer}>
-                <Text style={styles.customerName}>{item.name}</Text>
-                <Text style={styles.customerAddress} numberOfLines={1}>
-                  {item.address}
-                </Text>
-
-                {/* Delivery / Overdue Status */}
-                <View style={styles.statusRow}>
-                  {item.badge && (
-                    <View style={styles.overdueBadge}>
-                      <Text style={styles.overdueBadgeText}>{item.badge}</Text>
-                    </View>
-                  )}
-                  {item.hasDot && <View style={styles.statusDot} />}
-                  <Text style={styles.statusText}>{item.deliveryStatus}</Text>
-                </View>
-              </View>
-
-              {/* Right Info: Amount & Status Badge */}
-              <View style={styles.rightContainer}>
-                <Text
-                  style={[
-                    styles.customerAmount,
-                    item.amount === 0
-                      ? styles.zeroAmount
-                      : styles.highlightAmount,
-                  ]}
-                >
-                  ₹{item.amount.toLocaleString()}
-                </Text>
-                <View
-                  style={[
-                    styles.paymentStatusPill,
-                    item.amount === 0
-                      ? styles.statusPillPaid
-                      : item.isOverdue || item.badge === 'OVERDUE'
-                      ? styles.statusPillOverdue
-                      : styles.statusPillUnpaid,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.paymentStatusPillText,
-                      item.amount === 0
-                        ? styles.statusTextPaid
-                        : item.isOverdue || item.badge === 'OVERDUE'
-                        ? styles.statusTextOverdue
-                        : styles.statusTextUnpaid,
-                    ]}
-                  >
-                    {item.amount === 0 ? 'PAID' : item.isOverdue || item.badge === 'OVERDUE' ? 'OVERDUE' : 'UNPAID'}
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          ))
-        )}
-      </KeyboardAwareScrollView>
-
-      {/* Floating Add Customer Button */}
-      <FloatingButton
-        iconName="person-add-outline"
-        onPress={() => setAddModalVisible(true)}
-      />
-
-      {/* Unified Add Customer Modal */}
-      <AddCustomerModal
-        visible={addModalVisible}
-        onClose={() => setAddModalVisible(false)}
-        onSubmit={handleAddCustomerSubmit}
-      />
-
-      {/* Modal 2: Collect Payment */}
-      <CollectPaymentModal
-        visible={collectModalVisible}
-        onClose={() => setCollectModalVisible(false)}
-        onSubmit={handleCollectSubmit}
-        customerName={selectedCustomer?.name || 'Customer'}
-        totalPendingAmount={selectedCustomer?.amount || 0}
-      />
-
-      {/* Modal 3: Financial Reports */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={reportsModalVisible}
-        onRequestClose={() => setReportsModalVisible(false)}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => setAddOpen(true)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
       >
+        <Icon name="person-add-outline" size={22} color={colors.white} />
+        <Text style={styles.fabText}>{t('cust.add')}</Text>
+      </TouchableOpacity>
+
+      <Sheet
+        visible={addOpen}
+        title={t('cust.add')}
+        onClose={() => setAddOpen(false)}
+      >
+        {(
+          [
+            ['name', 'profile.name', 'default'],
+            ['phone', 'cust.phone', 'phone-pad'],
+            ['address', 'cust.address', 'default'],
+          ] as const
+        ).map(([key, label, keyboard]) => (
+          <View key={key} style={styles.field}>
+            <Text style={styles.fieldLabel}>{t(label)}</Text>
+            <TextInput
+              style={styles.input}
+              value={form[key]}
+              onChangeText={v => setForm(f => ({ ...f, [key]: v }))}
+              keyboardType={keyboard}
+              maxLength={key === 'phone' ? 10 : undefined}
+              accessibilityLabel={t(label)}
+            />
+          </View>
+        ))}
         <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setReportsModalVisible(false)}
+          style={[styles.primary, (saving || !form.name.trim()) && styles.dim]}
+          onPress={saveCustomer}
+          disabled={saving || !form.name.trim()}
+          accessibilityRole="button"
         >
-          <TouchableOpacity activeOpacity={1} style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <View style={styles.modalHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Ionicons
-                    name="analytics"
-                    size={22}
-                    color="#963819"
-                    style={{ marginRight: 8 }}
-                  />
-                  <Text style={styles.modalTitle}>
-                    Financial & Credit Reports
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setReportsModalVisible(false)}>
-                  <Ionicons name="close" size={24} color="#666" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Summary Cards Grid */}
-              <View style={styles.reportGrid}>
-                <View style={styles.reportCard}>
-                  <Text style={styles.reportLabel}>TOTAL AMOUNT DUE</Text>
-                  <Text style={styles.reportVal}>
-                    ₹{totalOutstanding.toLocaleString()}
-                  </Text>
-                  <Text style={styles.reportSub}>
-                    {outstandingCustomerCount} Active Accounts
-                  </Text>
-                </View>
-
-                <View
-                  style={[styles.reportCard, { backgroundColor: '#F0FDF4' }]}
-                >
-                  <Text style={[styles.reportLabel, { color: '#047857' }]}>
-                    COLLECTIONS TOTAL
-                  </Text>
-                  <Text style={[styles.reportVal, { color: '#047857' }]}>
-                    ₹{collectionsTotal.toLocaleString()}
-                  </Text>
-                  <Text style={[styles.reportSub, { color: '#059669' }]}>
-                    Received this month
-                  </Text>
-                </View>
-              </View>
-
-              {/* Overdue Accounts Summary */}
-              <Text style={styles.reportSectionHeader}>
-                TOP ACCOUNTS BY AMOUNT DUE
-              </Text>
-              {customers
-                .filter(c => c.amount > 0)
-                .sort((a, b) => b.amount - a.amount)
-                .slice(0, 5)
-                .map(cust => (
-                  <View key={cust.id} style={styles.reportItemRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.reportCustName}>{cust.name}</Text>
-                      <Text style={styles.reportCustAddress}>
-                        {cust.address}
-                      </Text>
-                    </View>
-
-                    <View style={{ alignItems: 'flex-end', marginRight: 10 }}>
-                      <Text style={styles.reportCustDue}>
-                        ₹{cust.amount.toLocaleString()}
-                      </Text>
-                      <Text style={styles.reportCustStatus}>
-                        {cust.deliveryStatus}
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={styles.remindSmallBtn}
-                      onPress={() => handleSendReminder(cust)}
-                    >
-                      <Ionicons name="logo-whatsapp" size={16} color="#FFF" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[styles.submitBtn, { marginTop: 20 }]}
-                onPress={() => setReportsModalVisible(false)}
-              >
-                <Text style={styles.submitBtnText}>Close Report</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </TouchableOpacity>
+          {saving ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.primaryText}>{t('profile.save')}</Text>
+          )}
         </TouchableOpacity>
-      </Modal>
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAF8F5',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  stickySearchContainer: {
-    backgroundColor: '#FAF8F5',
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EFECE8',
-    zIndex: 10,
-  },
-
-  /* Total Outstanding Card */
-  outstandingCard: {
-    backgroundColor: '#963819',
-    borderRadius: 16,
-    padding: 20,
-    marginVertical: 10,
-    position: 'relative',
-    overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#963819',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-  },
-  cardHeaderTitle: {
-    color: 'rgba(255, 255, 255, 0.82)',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    marginBottom: 8,
-  },
-  amountRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 18,
-  },
-  amountText: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  subAmountText: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginLeft: 4,
-  },
-  cardActionsRow: {
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 48 },
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  collectBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginRight: 10,
-    flex: 1,
-    alignItems: 'center',
-  },
-  collectBtnText: {
-    color: '#963819',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  reportsBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    flex: 1,
-    alignItems: 'center',
-  },
-  reportsBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  cardBubbleGraphic: {
-    position: 'absolute',
-    right: -25,
-    top: -25,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-
-  /* Search Bar */
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0ECE7',
-    borderRadius: 14,
+    gap: 10,
+    height: 52,
+    marginHorizontal: 20,
     paddingHorizontal: 14,
-    height: 46,
-    marginVertical: 12,
-  },
-  searchIcon: {
-    marginRight: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.borderDark,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    color: '#2C201A',
+    fontSize: 17,
+    color: colors.textPrimary,
     paddingVertical: 0,
   },
-
-  /* Filter Chips */
-  filterRow: {
-    paddingVertical: 4,
-    marginBottom: 10,
+  filters: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
-  filterChip: {
+  chip: {
+    minHeight: 44,
     paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 10,
-  },
-  activeChip: {
-    backgroundColor: '#963819',
-  },
-  inactiveChip: {
-    backgroundColor: '#EBE6E1',
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  activeChipText: {
-    color: '#FFFFFF',
-  },
-  inactiveChipText: {
-    color: '#4A3D36',
-  },
-
-  /* Section Header Row */
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6E6259',
-    letterSpacing: 0.8,
-  },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sortText: {
-    fontSize: 13,
-    color: '#6E6259',
-  },
-  sortValueText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#8C331A',
-  },
-
-  /* Customer Cards */
-  customerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-  },
-  avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    marginRight: 14,
-    backgroundColor: '#EBE6E1',
-  },
-  avatarFallback: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    marginRight: 14,
-    backgroundColor: '#8C331A',
     justifyContent: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipOn: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
+  },
+  chipText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
+  chipTextOn: { color: colors.white },
+  listContent: { paddingBottom: 112 },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 14,
+    minHeight: 72,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  avatarInitials: {
-    color: '#FFF',
-    fontWeight: '700',
-    fontSize: 16,
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primaryBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  infoContainer: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#2C201A',
-  },
-  customerAddress: {
-    fontSize: 13,
-    color: '#6E6259',
+  avatarText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  name: { fontSize: 17, fontWeight: '600', color: colors.textPrimary },
+  meta: {
     marginTop: 2,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#8C331A',
-    marginRight: 6,
-  },
-  statusText: {
-    fontSize: 12,
-    color: '#7C6E65',
-  },
-  overdueBadge: {
-    backgroundColor: '#FDEEEB',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  overdueBadgeText: {
-    color: '#D9381E',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  /* Right Container */
-  rightContainer: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  customerAmount: {
     fontSize: 15,
-    fontWeight: '700',
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
-  highlightAmount: {
-    color: '#8C331A',
-  },
-  zeroAmount: {
-    color: '#059669',
-  },
-  paymentStatusPill: {
-    marginTop: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusPillPaid: {
-    backgroundColor: '#D1FAE5',
-  },
-  statusPillOverdue: {
-    backgroundColor: '#FEE2E2',
-  },
-  statusPillUnpaid: {
-    backgroundColor: '#FEF3C7',
-  },
-  paymentStatusPillText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  statusTextPaid: {
-    color: '#059669',
-  },
-  statusTextOverdue: {
-    color: '#DC2626',
-  },
-  statusTextUnpaid: {
-    color: '#D97706',
-  },
-  emptyCard: {
-    backgroundColor: '#FFF',
-    padding: 30,
-    borderRadius: 16,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  emptyText: {
-    color: '#999',
-    marginTop: 10,
-    fontSize: 14,
-  },
-
-  /* Modal Styles */
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    elevation: 10,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
+  right: { alignItems: 'flex-end' },
+  dueAmount: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#B45309',
+    fontVariant: ['tabular-nums'],
   },
-  customerPaymentBanner: {
-    backgroundColor: '#F7F5F2',
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 10,
+  dueLabel: { fontSize: 13, color: colors.textSecondary },
+  paid: { fontSize: 15, fontWeight: '500', color: colors.primary },
+  empty: {
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 17,
+    color: colors.textSecondary,
   },
-  paymentCustomerName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2C201A',
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
-  paymentDueText: {
-    fontSize: 13,
-    color: '#8C331A',
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4A3D36',
+  fabText: { fontSize: 17, fontWeight: '700', color: colors.white },
+  field: { marginBottom: 14 },
+  fieldLabel: {
     marginBottom: 6,
-    marginTop: 10,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
   input: {
-    backgroundColor: '#F7F5F2',
-    borderRadius: 12,
+    height: 56,
     paddingHorizontal: 14,
-    height: 48,
-    fontSize: 14,
-    color: '#2C201A',
-  },
-  submitBtn: {
-    backgroundColor: '#8C331A',
-    borderRadius: 14,
-    height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 10,
-  },
-  submitBtnText: {
-    color: '#FFF',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-
-  /* Report Modal Styles */
-  reportGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 12,
-  },
-  reportCard: {
-    flex: 1,
-    backgroundColor: '#FEF2F2',
-    borderRadius: 14,
-    padding: 14,
-    marginHorizontal: 4,
-  },
-  reportLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#991B1B',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  reportVal: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#991B1B',
-    marginBottom: 2,
-  },
-  reportSub: {
-    fontSize: 11,
-    color: '#B91C1C',
-    fontWeight: '500',
-  },
-  reportSectionHeader: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#6E6259',
-    letterSpacing: 0.6,
-    marginTop: 16,
-    marginBottom: 10,
-  },
-  reportItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FBF9F7',
-    padding: 12,
     borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderWidth: 1.5,
+    borderColor: colors.borderDark,
+    fontSize: 18,
+    color: colors.textPrimary,
   },
-  reportCustName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#2C201A',
-  },
-  reportCustAddress: {
-    fontSize: 12,
-    color: '#7C6E65',
-    marginTop: 2,
-  },
-  reportCustDue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#8C331A',
-  },
-  reportCustStatus: {
-    fontSize: 10,
-    color: '#8A7E75',
-    marginTop: 2,
-  },
-  remindSmallBtn: {
-    backgroundColor: '#25D366',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    justifyContent: 'center',
+  primary: {
+    height: 60,
+    marginTop: 6,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
     alignItems: 'center',
+    justifyContent: 'center',
   },
+  dim: { opacity: 0.6 },
+  primaryText: { fontSize: 19, fontWeight: '700', color: colors.white },
 });

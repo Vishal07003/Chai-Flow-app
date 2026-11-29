@@ -1,0 +1,14 @@
+{
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : [],
+		"nodes" : []
+	},
+	"installers" : [],
+	"paths" : 
+	{
+		"build" : "RNSpeechSpec_autolinked_build",
+		"source" : "/Users/kira/Desktop/live-projects/Chai-Flow-app/node_modules/@mhpdev/react-native-speech/android/build/generated/source/codegen/jni"
+	}
+}

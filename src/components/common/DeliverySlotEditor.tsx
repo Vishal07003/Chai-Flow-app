@@ -2,11 +2,10 @@ import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text, TextInput } from './AppText';
+import Icon from './Icon';
 import { AppTimePicker } from './AppTimePicker';
 import ConfirmDialog from '../ConfirmDialog';
 import { AddProductsPopup } from '../product';
@@ -300,7 +299,7 @@ export default function DeliverySlotEditor({
                   activeOpacity={0.7}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                  <Icon name="trash-outline" size={16} color="#DC2626" />
                   <Text style={styles.deleteSlotText}>Delete</Text>
                 </TouchableOpacity>
               </View>
@@ -337,7 +336,7 @@ export default function DeliverySlotEditor({
                         activeOpacity={0.7}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Ionicons name="close-circle-outline" size={20} color="#DC2626" />
+                        <Icon name="close-circle-outline" size={20} color="#DC2626" />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -351,7 +350,7 @@ export default function DeliverySlotEditor({
               onPress={() => handleOpenAddProducts(slot.id)}
               activeOpacity={0.7}
             >
-              <Ionicons name="add-circle-outline" size={18} color={colors.primary} style={{ marginRight: 6 }} />
+              <Icon name="add-circle-outline" size={18} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={styles.addProductBtnText}>+ Add Product</Text>
             </TouchableOpacity>
           </View>
@@ -364,7 +363,7 @@ export default function DeliverySlotEditor({
         onPress={handleAddSlot}
         activeOpacity={0.7}
       >
-        <Ionicons name="add" size={20} color={colors.primary} style={{ marginRight: 6 }} />
+        <Icon name="add" size={20} color={colors.primary} style={{ marginRight: 6 }} />
         <Text style={styles.addSlotBtnText}>Add Delivery Slot</Text>
       </TouchableOpacity>
 
@@ -479,7 +478,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   slotBadge: {
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -571,7 +570,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderStyle: 'dashed',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   addProductBtnText: {
     fontSize: 13,
@@ -595,9 +594,9 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   summaryCard: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: radius.md,
     padding: 12,
     marginBottom: 8,

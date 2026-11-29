@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Text } from '../common/AppText';
+import Icon from '../common/Icon';
 import { useApp, ProductItem } from '../../context/AppContext';
 import ConfirmDialog from '../ConfirmDialog';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export type Product = ProductItem;
 
@@ -90,7 +94,7 @@ export default function ProductCard({
           onPress={() => onEdit?.(product)}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="create-outline" size={17} color="#6B5E55" />
+          <Icon name="create-outline" size={17} color="#5F6064" />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -99,7 +103,7 @@ export default function ProductCard({
           onPress={handleConfirmDelete}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="power-outline" size={17} color={is_available ? '#DC2626' : '#059669'} />
+          <Icon name="power-outline" size={17} color={is_available ? '#DC2626' : '#059669'} />
         </TouchableOpacity>
       </View>
 
@@ -127,7 +131,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -139,7 +143,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   textInactive: {
-    color: '#8E8278',
+    color: '#6E6F73',
   },
   statusBadge: {
     paddingHorizontal: 6,
@@ -171,7 +175,7 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     marginRight: 12,
   },
   image: {
@@ -181,7 +185,7 @@ const styles = StyleSheet.create({
   placeholderBox: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#F5ECE6',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -198,11 +202,11 @@ const styles = StyleSheet.create({
   nameText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
     flexShrink: 1,
   },
   categoryBadge: {
-    backgroundColor: '#F7EBE4',
+    backgroundColor: '#ECEDF1',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -210,7 +214,7 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   priceLine: {
     flexDirection: 'row',
@@ -219,12 +223,12 @@ const styles = StyleSheet.create({
   priceText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   unitText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E8278',
+    color: '#6E6F73',
   },
   actionsCol: {
     flexDirection: 'row',
@@ -235,7 +239,7 @@ const styles = StyleSheet.create({
   editBtn: {
     padding: 6,
     borderRadius: 6,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   deleteBtn: {
     padding: 6,

@@ -1,8 +1,13 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  Image,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Text } from '../common/AppText';
+import Icon from '../common/Icon';
 import { DeliveryBoyItem } from '../../context/AppContext';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export type DeliveryBoy = DeliveryBoyItem;
 
@@ -50,7 +55,13 @@ export default function DeliveryBoyCard({
     }
   };
 
-  const statusLabel = !isActive ? 'INACTIVE' : isReady ? 'AVAILABLE' : isBusy ? 'BUSY' : 'OFFLINE';
+  const statusLabel = !isActive
+    ? 'INACTIVE'
+    : isReady
+    ? 'AVAILABLE'
+    : isBusy
+    ? 'BUSY'
+    : 'OFFLINE';
 
   return (
     <TouchableOpacity
@@ -66,7 +77,14 @@ export default function DeliveryBoyCard({
           ) : (
             <View style={styles.avatarFallback}>
               <Text style={styles.initialsText}>
-                {name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'DP'}
+                {name
+                  ? name
+                      .split(' ')
+                      .map(n => n[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()
+                  : 'DP'}
               </Text>
             </View>
           )}
@@ -113,11 +131,9 @@ export default function DeliveryBoyCard({
 
           {/* Mobile & Vehicle Subtitle */}
           <View style={styles.detailsRow}>
-            {phone ? (
-              <Text style={styles.subText}>📱 {phone}</Text>
-            ) : null}
+            {phone ? <Text style={styles.subText}>📱 {phone}</Text> : null}
 
-            {(vehicleType || numberPlate) ? (
+            {vehicleType || numberPlate ? (
               <Text style={styles.subText}>
                 {phone ? ' • ' : ''}
                 {vehicleModel || vehicleType || 'Scooter'}
@@ -129,15 +145,22 @@ export default function DeliveryBoyCard({
           {/* Assigned Order Info if available */}
           {(activeDeliveriesCount > 0 || assignedOrderNumber) && (
             <View style={styles.orderTagRow}>
-              <Ionicons name="cube-outline" size={12} color="#8C331A" style={{ marginRight: 4 }} />
+              <Icon
+                name="cube-outline"
+                size={12}
+                color="#0E6B2C"
+                style={{ marginRight: 4 }}
+              />
               <Text style={styles.orderTagText}>
-                {assignedOrderNumber ? `Order #${assignedOrderNumber}` : `${activeDeliveriesCount} active delivery`}
+                {assignedOrderNumber
+                  ? `Order #${assignedOrderNumber}`
+                  : `${activeDeliveriesCount} active delivery`}
               </Text>
             </View>
           )}
         </View>
 
-        <Ionicons name="chevron-forward" size={16} color="#B5AAA2" />
+        <Icon name="chevron-forward" size={16} color="#AAABAF" />
       </View>
 
       {/* Quick Action Footer */}
@@ -147,7 +170,12 @@ export default function DeliveryBoyCard({
           onPress={() => onCall && onCall(boy)}
           activeOpacity={0.7}
         >
-          <Ionicons name="call-outline" size={14} color="#059669" style={{ marginRight: 4 }} />
+          <Icon
+            name="call-outline"
+            size={14}
+            color="#059669"
+            style={{ marginRight: 4 }}
+          />
           <Text style={[styles.actionBtnText, { color: '#059669' }]}>Call</Text>
         </TouchableOpacity>
 
@@ -158,8 +186,15 @@ export default function DeliveryBoyCard({
           onPress={() => onMessage && onMessage(boy)}
           activeOpacity={0.7}
         >
-          <Ionicons name="chatbubble-outline" size={14} color="#3B82F6" style={{ marginRight: 4 }} />
-          <Text style={[styles.actionBtnText, { color: '#3B82F6' }]}>Message</Text>
+          <Icon
+            name="chatbubble-outline"
+            size={14}
+            color="#3B82F6"
+            style={{ marginRight: 4 }}
+          />
+          <Text style={[styles.actionBtnText, { color: '#3B82F6' }]}>
+            Message
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.btnDivider} />
@@ -169,8 +204,15 @@ export default function DeliveryBoyCard({
           onPress={handleCardPress}
           activeOpacity={0.7}
         >
-          <Ionicons name="information-circle-outline" size={14} color="#8C331A" style={{ marginRight: 4 }} />
-          <Text style={[styles.actionBtnText, { color: '#8C331A' }]}>Details</Text>
+          <Icon
+            name="information-circle-outline"
+            size={14}
+            color="#0E6B2C"
+            style={{ marginRight: 4 }}
+          />
+          <Text style={[styles.actionBtnText, { color: '#0E6B2C' }]}>
+            Details
+          </Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -182,7 +224,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     marginBottom: 10,
     elevation: 2,
     shadowColor: '#000',
@@ -193,7 +235,7 @@ const styles = StyleSheet.create({
   },
   cardInactive: {
     opacity: 0.7,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   topRow: {
     flexDirection: 'row',
@@ -216,16 +258,16 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F7EFE9',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EFE3D9',
+    borderColor: '#E3E4E8',
   },
   initialsText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   statusDot: {
     position: 'absolute',
@@ -259,7 +301,7 @@ const styles = StyleSheet.create({
   nameText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#2A2421',
+    color: '#232428',
     flex: 1,
     marginRight: 6,
   },
@@ -298,13 +340,13 @@ const styles = StyleSheet.create({
   },
   subText: {
     fontSize: 11,
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   orderTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 4,
-    backgroundColor: '#FEF9F6',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -313,13 +355,13 @@ const styles = StyleSheet.create({
   orderTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   actionsFooter: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
-    backgroundColor: '#FAF8F5',
+    borderTopColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
   },
   actionBtn: {
     flex: 1,
@@ -334,6 +376,6 @@ const styles = StyleSheet.create({
   },
   btnDivider: {
     width: 1,
-    backgroundColor: '#EFEAE4',
+    backgroundColor: '#E4E5E9',
   },
 });

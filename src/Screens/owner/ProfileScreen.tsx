@@ -2,21 +2,19 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   Image,
   Modal,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import Header from '../../components/common/Header';
 import { useApp } from '../../context/AppContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export default function ProfileScreen() {
   const { userProfile, updateUserProfile, logout } = useApp();
@@ -160,15 +158,15 @@ export default function ProfileScreen() {
                   style={styles.previewImage}
                 />
                 <View style={styles.cameraBadge}>
-                  <Ionicons name="camera" size={12} color="#FFF" />
+                  <Icon name="camera" size={12} color="#FFF" />
                 </View>
               </View>
             ) : (
               <View style={styles.uploadPlaceholderBox}>
-                <Ionicons
+                <Icon
                   name="cloud-upload-outline"
                   size={24}
-                  color="#F7D3C6"
+                  color="#DADBDF"
                 />
                 <Text style={styles.uploadPlaceholderText}>
                   Upload Profile Photo
@@ -196,10 +194,10 @@ export default function ProfileScreen() {
               style={styles.editBtn}
               onPress={() => setIsEditing(true)}
             >
-              <Ionicons
+              <Icon
                 name="create-outline"
                 size={16}
-                color="#8C331A"
+                color="#0E6B2C"
                 style={{ marginRight: 4 }}
               />
               <Text style={styles.editText}>Edit</Text>
@@ -218,7 +216,7 @@ export default function ProfileScreen() {
                 style={styles.saveBtn}
                 onPress={handleSaveProfile}
               >
-                <Ionicons
+                <Icon
                   name="checkmark-sharp"
                   size={16}
                   color="#FFF"
@@ -340,7 +338,7 @@ export default function ProfileScreen() {
               style={styles.logoutBtn}
               onPress={() => setShowLogoutConfirm(true)}
             >
-              <Ionicons name="log-out-outline" size={18} color="#DC2626" style={{ marginRight: 8 }} />
+              <Icon name="log-out-outline" size={18} color="#DC2626" style={{ marginRight: 8 }} />
               <Text style={styles.logoutBtnText}>Log Out</Text>
             </TouchableOpacity>
           )}
@@ -350,7 +348,7 @@ export default function ProfileScreen() {
       {/* Floating Success Toast Banner */}
       {toastMessage && (
         <View style={styles.toastContainer}>
-          <Ionicons name="checkmark-circle" size={20} color="#FFF" />
+          <Icon name="checkmark-circle" size={20} color="#FFF" />
           <Text style={styles.toastText}>{toastMessage}</Text>
         </View>
       )}
@@ -375,7 +373,7 @@ export default function ProfileScreen() {
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Upload Profile Photo</Text>
               <TouchableOpacity onPress={() => setAvatarModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#6E6259" />
+                <Icon name="close" size={22} color="#636468" />
               </TouchableOpacity>
             </View>
 
@@ -388,7 +386,7 @@ export default function ProfileScreen() {
               onPress={takePhoto}
             >
               <View style={styles.optionIconContainer}>
-                <Ionicons name="camera-outline" size={22} color="#8C331A" />
+                <Icon name="camera-outline" size={22} color="#0E6B2C" />
               </View>
               <Text style={styles.sheetOptionText}>Camera</Text>
             </TouchableOpacity>
@@ -400,7 +398,7 @@ export default function ProfileScreen() {
               onPress={pickImage}
             >
               <View style={styles.optionIconContainer}>
-                <Ionicons name="images-outline" size={22} color="#8C331A" />
+                <Icon name="images-outline" size={22} color="#0E6B2C" />
               </View>
               <Text style={styles.sheetOptionText}>Choose from Gallery</Text>
             </TouchableOpacity>
@@ -439,7 +437,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -449,14 +447,14 @@ const styles = StyleSheet.create({
 
   /* Top Banner Card */
   bannerCard: {
-    backgroundColor: '#7A2E19',
+    backgroundColor: '#013700',
     borderRadius: 24,
     padding: 20,
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: 10,
     elevation: 4,
-    shadowColor: '#7A2E19',
+    shadowColor: '#013700',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -502,7 +500,7 @@ const styles = StyleSheet.create({
   uploadPlaceholderText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#F7D3C6',
+    color: '#DADBDF',
     textAlign: 'center',
     marginTop: 3,
   },
@@ -517,12 +515,12 @@ const styles = StyleSheet.create({
   },
   bannerRole: {
     fontSize: 13,
-    color: '#F7D3C6',
+    color: '#DADBDF',
     fontWeight: '500',
   },
   bannerBusiness: {
     fontSize: 13,
-    color: '#F7D3C6',
+    color: '#DADBDF',
     marginTop: 2,
     fontWeight: '400',
   },
@@ -539,7 +537,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6E6259',
+    color: '#636468',
     letterSpacing: 0.8,
   },
   editBtn: {
@@ -551,7 +549,7 @@ const styles = StyleSheet.create({
   editText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   editActionsRow: {
     flexDirection: 'row',
@@ -570,7 +568,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 14,
@@ -600,14 +598,14 @@ const styles = StyleSheet.create({
   cardLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8A7E75',
+    color: '#7F8084',
     letterSpacing: 0.6,
     marginBottom: 6,
   },
   cardValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   cardInput: {
     backgroundColor: '#F7F5F2',
@@ -616,9 +614,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     fontWeight: '600',
-    color: '#2C201A',
+    color: '#212226',
     borderWidth: 1,
-    borderColor: '#EBE6E1',
+    borderColor: '#E5E6EA',
   },
   multilineInput: {
     minHeight: 54,
@@ -631,7 +629,7 @@ const styles = StyleSheet.create({
     bottom: 85,
     left: 20,
     right: 20,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 14,
@@ -673,11 +671,11 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#2C201A',
+    color: '#212226',
   },
   sheetSubtitle: {
     fontSize: 13,
-    color: '#8A7E75',
+    color: '#7F8084',
     marginBottom: 16,
     fontWeight: '500',
   },
@@ -690,13 +688,13 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#F0ECE8',
+    borderColor: '#EBECF0',
   },
   optionIconContainer: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FDEEEB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -704,7 +702,7 @@ const styles = StyleSheet.create({
   sheetOptionText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   sheetCancelBtn: {
     alignItems: 'center',
@@ -715,7 +713,7 @@ const styles = StyleSheet.create({
   sheetCancelText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#8A7E75',
+    color: '#7F8084',
   },
   logoutBtn: {
     flexDirection: 'row',

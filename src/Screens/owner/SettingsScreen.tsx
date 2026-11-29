@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
   Switch,
@@ -10,17 +9,19 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { useNavigation } from '@react-navigation/native';
 import Header from '../../components/common/Header';
 import { TimePickerModal } from '../../components/common';
 import { useApp } from '../../context/AppContext';
 import { AppToast } from '../../utils/toast';
+import { useT, LanguagePicker } from '../../i18n/LanguageContext';
+import { LANGUAGES } from '../../i18n/strings';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { formatTime } from '../../utils/helpers';
-import orderService, { GlobalRecurringNotificationSetting } from '../../services/order.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import orderService from '../../services/order.service';
 
 export default function SettingsScreen() {
   const navigation = useNavigation<any>();
@@ -28,12 +29,12 @@ export default function SettingsScreen() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const isDelivery = userRole === 'DELIVERY_PARTNER';
-  const primaryColor = isDelivery ? '#059669' : '#8C331A';
+  const primaryColor = isDelivery ? '#059669' : '#0E6B2C';
 
   /* Clean Palette */
-  const bgContainer = isDelivery ? '#F8FAF9' : '#FAF8F5';
+  const bgContainer = isDelivery ? '#F8FAF9' : '#FFFFFF';
   const cardBg = '#FFFFFF';
-  const iconBg = isDelivery ? '#ECFDF5' : '#F7EFE9';
+  const iconBg = isDelivery ? '#ECFDF5' : '#FFFFFF';
   const textPrimary = '#111827';
   const textSecondary = '#6B7280';
   const modalBg = '#FFFFFF';
@@ -121,7 +122,7 @@ export default function SettingsScreen() {
   const [activeModal, setActiveModal] = useState<
     'none' | 'language' | 'security' | 'help'
   >('none');
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  const { lang, setLang, t } = useT();
 
   const handleTogglePush = (value: boolean) => {
     setPushNotifications(value);
@@ -154,7 +155,7 @@ export default function SettingsScreen() {
                 style={styles.avatarImg}
               />
             ) : (
-              <Ionicons name="person" size={24} color="#FFFFFF" />
+              <Icon name="person" size={24} color="#FFFFFF" />
             )}
           </View>
 
@@ -167,7 +168,7 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
-          <Ionicons name="chevron-forward" size={20} color={textSecondary} />
+          <Icon name="chevron-forward" size={20} color={textSecondary} />
         </TouchableOpacity>
 
         {/* PREFERENCES SECTION */}
@@ -179,7 +180,7 @@ export default function SettingsScreen() {
         <View style={[styles.settingCard, { backgroundColor: cardBg }]}>
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Ionicons
+              <Icon
                 name="notifications-outline"
                 size={20}
                 color={primaryColor}
@@ -210,7 +211,7 @@ export default function SettingsScreen() {
                 </Text>
               </View>
               {recSettingsLoading && (
-                <ActivityIndicator size="small" color="#8C331A" />
+                <ActivityIndicator size="small" color="#0E6B2C" />
               )}
             </View>
 
@@ -223,8 +224,8 @@ export default function SettingsScreen() {
                 activeOpacity={0.7}
               >
                 <View style={styles.recTimingLeft}>
-                  <View style={[styles.recIconWrap, { backgroundColor: '#FDF4F2' }]}>
-                    <Ionicons name="time-outline" size={18} color="#8C331A" />
+                  <View style={[styles.recIconWrap, { backgroundColor: '#FFFFFF' }]}>
+                    <Icon name="time-outline" size={18} color="#0E6B2C" />
                   </View>
                   <View>
                     <Text style={styles.recTimingLabel}>Order Generation Time</Text>
@@ -233,7 +234,7 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.recTimingBadge}>
                   <Text style={styles.recTimingValue}>{formatDisplayTime(orderGenTime)}</Text>
-                  <Ionicons name="pencil" size={13} color="#8C331A" style={{ marginLeft: 4 }} />
+                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
                 </View>
               </TouchableOpacity>
 
@@ -245,7 +246,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.recTimingLeft}>
                   <View style={[styles.recIconWrap, { backgroundColor: '#F0FDF4' }]}>
-                    <Ionicons name="notifications-outline" size={18} color="#059669" />
+                    <Icon name="notifications-outline" size={18} color="#059669" />
                   </View>
                   <View>
                     <Text style={styles.recTimingLabel}>Owner Notification Time</Text>
@@ -254,7 +255,7 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.recTimingBadge}>
                   <Text style={styles.recTimingValue}>{formatDisplayTime(ownerNotifTime)}</Text>
-                  <Ionicons name="pencil" size={13} color="#8C331A" style={{ marginLeft: 4 }} />
+                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
                 </View>
               </TouchableOpacity>
 
@@ -266,7 +267,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.recTimingLeft}>
                   <View style={[styles.recIconWrap, { backgroundColor: '#EFF6FF' }]}>
-                    <Ionicons name="bicycle-outline" size={18} color="#2563EB" />
+                    <Icon name="bicycle-outline" size={18} color="#2563EB" />
                   </View>
                   <View>
                     <Text style={styles.recTimingLabel}>Partner Notification Time</Text>
@@ -275,7 +276,7 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.recTimingBadge}>
                   <Text style={styles.recTimingValue}>{formatDisplayTime(partnerNotifTime)}</Text>
-                  <Ionicons name="pencil" size={13} color="#8C331A" style={{ marginLeft: 4 }} />
+                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
                 </View>
               </TouchableOpacity>
             </View>
@@ -291,13 +292,13 @@ export default function SettingsScreen() {
                 <Switch
                   value={ownerNotifEnabled}
                   onValueChange={setOwnerNotifEnabled}
-                  trackColor={{ false: '#E5E7EB', true: '#8C331A' }}
+                  trackColor={{ false: '#E5E7EB', true: '#0E6B2C' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
               {/* Partner Notification Toggle */}
-              <View style={[styles.recSwitchRow, { borderTopWidth: 1, borderTopColor: '#F3EFEA' }]}>
+              <View style={[styles.recSwitchRow, { borderTopWidth: 1, borderTopColor: '#FFFFFF' }]}>
                 <View style={{ flex: 1, marginRight: 10 }}>
                   <Text style={styles.recSwitchLabel}>Delivery Partner Notification Enabled</Text>
                   <Text style={styles.recSwitchDesc}>Notify assigned partners when daily orders dispatch</Text>
@@ -305,7 +306,7 @@ export default function SettingsScreen() {
                 <Switch
                   value={partnerNotifEnabled}
                   onValueChange={setPartnerNotifEnabled}
-                  trackColor={{ false: '#E5E7EB', true: '#8C331A' }}
+                  trackColor={{ false: '#E5E7EB', true: '#0E6B2C' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -322,7 +323,7 @@ export default function SettingsScreen() {
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Ionicons name="save-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Icon name="save-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                   <Text style={styles.recSaveBtnText}>Save Notification Settings</Text>
                 </>
               )}
@@ -348,7 +349,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Ionicons
+              <Icon
                 name="globe-outline"
                 size={20}
                 color={primaryColor}
@@ -360,9 +361,9 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.rightRow}>
             <Text style={[styles.valueText, { color: textSecondary }]}>
-              {selectedLanguage}
+              {LANGUAGES.find(l => l.code === lang)?.name}
             </Text>
-            <Ionicons name="chevron-forward" size={18} color={textSecondary} />
+            <Icon name="chevron-forward" size={18} color={textSecondary} />
           </View>
         </TouchableOpacity>
 
@@ -374,7 +375,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Ionicons
+              <Icon
                 name="shield-outline"
                 size={20}
                 color={primaryColor}
@@ -384,7 +385,7 @@ export default function SettingsScreen() {
               Security & PIN
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={textSecondary} />
+          <Icon name="chevron-forward" size={18} color={textSecondary} />
         </TouchableOpacity>
 
         {/* Billing & Invoices Row */}
@@ -397,7 +398,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Ionicons
+              <Icon
                 name="document-text-outline"
                 size={20}
                 color={primaryColor}
@@ -407,7 +408,7 @@ export default function SettingsScreen() {
               Billing & invoices
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={textSecondary} />
+          <Icon name="chevron-forward" size={18} color={textSecondary} />
         </TouchableOpacity>
 
         {/* Help & Support Row */}
@@ -418,7 +419,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Ionicons
+              <Icon
                 name="help-circle-outline"
                 size={20}
                 color={primaryColor}
@@ -428,7 +429,7 @@ export default function SettingsScreen() {
               Help & support
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={textSecondary} />
+          <Icon name="chevron-forward" size={18} color={textSecondary} />
         </TouchableOpacity>
 
         {/* Logout Row */}
@@ -439,7 +440,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.leftRow}>
             <View style={[styles.iconCircle, { backgroundColor: '#FEF2F2' }]}>
-              <Ionicons
+              <Icon
                 name="log-out-outline"
                 size={20}
                 color="#DC2626"
@@ -449,62 +450,21 @@ export default function SettingsScreen() {
               Log out
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="#DC2626" />
+          <Icon name="chevron-forward" size={18} color="#DC2626" />
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Language Selector Modal */}
-      <Modal
+      {/* Language Selector (real: switches the whole app) */}
+      <LanguagePicker
         visible={activeModal === 'language'}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setActiveModal('none')}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: modalBg }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: textPrimary }]}>
-                Select Language
-              </Text>
-              <TouchableOpacity onPress={() => setActiveModal('none')}>
-                <Ionicons name="close" size={22} color={textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {[
-              'English',
-              'Hindi (हिंदी)',
-              'Gujarati (ગુજરાતી)',
-              'Marathi (मराठी)',
-            ].map(lang => (
-              <TouchableOpacity
-                key={lang}
-                style={[
-                  styles.optionRow,
-                  selectedLanguage.startsWith(lang.split(' ')[0]) && {
-                    backgroundColor: iconBg,
-                  },
-                ]}
-                onPress={() => {
-                  setSelectedLanguage(lang.split(' ')[0]);
-                  setActiveModal('none');
-                  AppToast.success(
-                    'Language Changed',
-                    `App language set to ${lang}`,
-                  );
-                }}
-              >
-                <Text style={[styles.optionText, { color: textPrimary }]}>
-                  {lang}
-                </Text>
-                {selectedLanguage.startsWith(lang.split(' ')[0]) && (
-                  <Ionicons name="checkmark" size={20} color={primaryColor} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      </Modal>
+        current={lang}
+        onPick={next => {
+          setLang(next);
+          setActiveModal('none');
+          AppToast.success(t('lang.changed'), LANGUAGES.find(l => l.code === next)?.name || '');
+        }}
+        onClose={() => setActiveModal('none')}
+      />
 
       {/* Security & PIN Modal */}
       <Modal
@@ -520,7 +480,7 @@ export default function SettingsScreen() {
                 Security & App Lock
               </Text>
               <TouchableOpacity onPress={() => setActiveModal('none')}>
-                <Ionicons name="close" size={22} color={textSecondary} />
+                <Icon name="close" size={22} color={textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -576,12 +536,12 @@ export default function SettingsScreen() {
                 Help & Support
               </Text>
               <TouchableOpacity onPress={() => setActiveModal('none')}>
-                <Ionicons name="close" size={22} color={textSecondary} />
+                <Icon name="close" size={22} color={textSecondary} />
               </TouchableOpacity>
             </View>
 
             <View style={[styles.helpItem, { borderBottomColor: modalBorder }]}>
-              <Ionicons name="call-outline" size={22} color={primaryColor} />
+              <Icon name="call-outline" size={22} color={primaryColor} />
               <View style={{ marginLeft: 12 }}>
                 <Text style={[styles.helpTitle, { color: textPrimary }]}>
                   Customer Support
@@ -593,7 +553,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={[styles.helpItem, { borderBottomColor: modalBorder }]}>
-              <Ionicons name="mail-outline" size={22} color={primaryColor} />
+              <Icon name="mail-outline" size={22} color={primaryColor} />
               <View style={{ marginLeft: 12 }}>
                 <Text style={[styles.helpTitle, { color: textPrimary }]}>
                   Email Desk
@@ -852,7 +812,7 @@ const styles = StyleSheet.create({
   },
   recSectionSub: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   recCard: {
@@ -870,7 +830,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
+    borderBottomColor: '#FFFFFF',
   },
   recTimingLeft: {
     flexDirection: 'row',
@@ -889,19 +849,19 @@ const styles = StyleSheet.create({
   recTimingLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   recTimingHelp: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   recTimingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
@@ -909,7 +869,7 @@ const styles = StyleSheet.create({
   recTimingValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   recSwitchRow: {
     flexDirection: 'row',
@@ -920,23 +880,23 @@ const styles = StyleSheet.create({
   recSwitchLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   recSwitchDesc: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
   },
   recSaveBtn: {
     flexDirection: 'row',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 14,
     height: 46,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 12,
     elevation: 2,
-    shadowColor: '#8C331A',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,

@@ -2,8 +2,6 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Modal,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
@@ -13,13 +11,17 @@ import {
   FlatList,
   useWindowDimensions,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
 import { DeliveryBoyItem, useApp } from '../../context/AppContext';
 import ConfirmDialog from '../ConfirmDialog';
 import PaginationControl from '../common/PaginationControl';
 import SearchBar from '../common/SearchBar';
-import deliveryService, { BackendDelivery, PaginatedResponse } from '../../services/delivery.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import deliveryService, {
+  BackendDelivery,
+  PaginatedResponse,
+} from '../../services/delivery.service';
+import { colors, radius, shadows } from '../../theme';
 
 interface DeliveryBoyDetailModalProps {
   visible: boolean;
@@ -134,15 +136,13 @@ export default function DeliveryBoyDetailModal({
     }
   }, [visible, boyNumericId, fetchPartnerOrders]);
 
-  if (!boy) return null;
-
   const handleSave = async () => {
     Keyboard.dismiss();
     const trimmedName = name.trim();
     if (!trimmedName) return;
 
     try {
-      await updateDeliveryBoy(boy.id, {
+      await updateDeliveryBoy(boy!.id, {
         name: trimmedName,
         phone: phone.trim(),
         emergencyContact: emergencyPhone.trim(),
@@ -155,7 +155,7 @@ export default function DeliveryBoyDetailModal({
   };
 
   const handleDelete = () => {
-    deleteDeliveryBoy(boy.id);
+    deleteDeliveryBoy(boy!.id);
     setShowDeleteConfirm(false);
     onClose();
   };
@@ -176,15 +176,29 @@ export default function DeliveryBoyDetailModal({
       if (activeTab === 'HISTORY' && !isComplete) return false;
 
       // 2. Status filter
-      if (statusFilter === 'PENDING' && !(s === 'assigned' || s === 'pending' || s === 'accepted')) return false;
-      if (statusFilter === 'PICKED_UP' && !(s === 'picked_up' || s === 'on_the_way')) return false;
+      if (
+        statusFilter === 'PENDING' &&
+        !(s === 'assigned' || s === 'pending' || s === 'accepted')
+      )
+        return false;
+      if (
+        statusFilter === 'PICKED_UP' &&
+        !(s === 'picked_up' || s === 'on_the_way')
+      )
+        return false;
       if (statusFilter === 'DELIVERED' && s !== 'delivered') return false;
 
       // 3. Search filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
-        const oNum = String(item.order_details?.order_number || item.order).toLowerCase();
-        const cName = (item.order_details?.customer_name || item.order_details?.company_name || '').toLowerCase();
+        const oNum = String(
+          item.order_details?.order_number || item.order,
+        ).toLowerCase();
+        const cName = (
+          item.order_details?.customer_name ||
+          item.order_details?.company_name ||
+          ''
+        ).toLowerCase();
         return oNum.includes(q) || cName.includes(q);
       }
 
@@ -193,6 +207,9 @@ export default function DeliveryBoyDetailModal({
   }, [orders, activeTab, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+
+  // Guard after all hooks: an early return above a hook breaks React's hook order.
+  if (!boy) return null;
 
   return (
     <Modal
@@ -212,7 +229,8 @@ export default function DeliveryBoyDetailModal({
                     {boy.name}
                   </Text>
                   <Text style={styles.headerSubtitle}>
-                    {boy.vehicleType || 'Delivery Partner'} • {boy.phone || 'No phone'}
+                    {boy.vehicleType || 'Delivery Partner'} •{' '}
+                    {boy.phone || 'No phone'}
                   </Text>
                 </View>
 
@@ -221,25 +239,50 @@ export default function DeliveryBoyDetailModal({
                   style={styles.closeBtn}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="close" size={22} color={colors.textSecondary} />
+                  <Icon name="close" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
               {/* Counts Bar: Pending, Picked Up, Delivered */}
               <View style={styles.countsBar}>
-                <View style={[styles.countCard, { backgroundColor: '#FEF3C7' }]}>
-                  <Text style={[styles.countVal, { color: '#B45309' }]}>{counts.pending}</Text>
-                  <Text style={[styles.countLbl, { color: '#92400E' }]}>Pending</Text>
+                <View
+                  style={[styles.countCard, { backgroundColor: '#FEF3C7' }]}
+                >
+                  <Text style={[styles.countVal, { color: '#B45309' }]}>
+                    {counts.pending}
+                  </Text>
+                  <Text style={[styles.countLbl, { color: '#92400E' }]}>
+                    Pending
+                  </Text>
                 </View>
 
-                <View style={[styles.countCard, { backgroundColor: '#FDEBE4' }]}>
-                  <Text style={[styles.countVal, { color: '#8C331A' }]}>{counts.pickedUp}</Text>
-                  <Text style={[styles.countLbl, { color: '#8C331A' }]}>Picked Up</Text>
+                <View
+                  style={[styles.countCard, { backgroundColor: '#E8F3E5' }]}
+                >
+                  <Text style={[styles.countVal, { color: '#0E6B2C' }]}>
+                    {counts.pickedUp}
+                  </Text>
+                  <Text style={[styles.countLbl, { color: '#0E6B2C' }]}>
+                    Picked Up
+                  </Text>
                 </View>
 
-                <View style={[styles.countCard, { backgroundColor: '#FAF8F5', borderWidth: 1, borderColor: '#EFEAE4' }]}>
-                  <Text style={[styles.countVal, { color: '#6B5E55' }]}>{counts.delivered}</Text>
-                  <Text style={[styles.countLbl, { color: '#6B5E55' }]}>Delivered</Text>
+                <View
+                  style={[
+                    styles.countCard,
+                    {
+                      backgroundColor: '#FFFFFF',
+                      borderWidth: 1,
+                      borderColor: '#E4E5E9',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.countVal, { color: '#5F6064' }]}>
+                    {counts.delivered}
+                  </Text>
+                  <Text style={[styles.countLbl, { color: '#5F6064' }]}>
+                    Delivered
+                  </Text>
                 </View>
               </View>
 
@@ -264,7 +307,12 @@ export default function DeliveryBoyDetailModal({
                       style={[styles.tabBtn, isActive && styles.tabBtnActive]}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.tabBtnText, isActive && styles.tabBtnTextActive]}>
+                      <Text
+                        style={[
+                          styles.tabBtnText,
+                          isActive && styles.tabBtnTextActive,
+                        ]}
+                      >
                         {t.label}
                       </Text>
                     </TouchableOpacity>
@@ -278,7 +326,9 @@ export default function DeliveryBoyDetailModal({
                   {!isEditing ? (
                     <View>
                       <View style={styles.profileSection}>
-                        <Text style={styles.sectionHeading}>Contact & Status</Text>
+                        <Text style={styles.sectionHeading}>
+                          Contact & Status
+                        </Text>
 
                         <View style={styles.infoRow}>
                           <Text style={styles.infoLabel}>Duty Status:</Text>
@@ -295,23 +345,34 @@ export default function DeliveryBoyDetailModal({
                                 styles.dutyBadgeText,
                                 boy.status === 'READY' && styles.dutyTextReady,
                                 boy.status === 'BUSY' && styles.dutyTextBusy,
-                                boy.status === 'OFFLINE' && styles.dutyTextOffline,
+                                boy.status === 'OFFLINE' &&
+                                  styles.dutyTextOffline,
                               ]}
                             >
-                              {boy.status === 'READY' ? 'Available' : boy.status === 'BUSY' ? 'Busy' : 'Offline'}
+                              {boy.status === 'READY'
+                                ? 'Available'
+                                : boy.status === 'BUSY'
+                                ? 'Busy'
+                                : 'Offline'}
                             </Text>
                           </View>
                         </View>
 
                         <View style={styles.infoRow}>
                           <Text style={styles.infoLabel}>Phone:</Text>
-                          <Text style={styles.infoValue}>{boy.phone || 'N/A'}</Text>
+                          <Text style={styles.infoValue}>
+                            {boy.phone || 'N/A'}
+                          </Text>
                         </View>
 
                         {boy.emergencyContact ? (
                           <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Emergency Contact:</Text>
-                            <Text style={styles.infoValue}>{boy.emergencyContact}</Text>
+                            <Text style={styles.infoLabel}>
+                              Emergency Contact:
+                            </Text>
+                            <Text style={styles.infoValue}>
+                              {boy.emergencyContact}
+                            </Text>
                           </View>
                         ) : null}
 
@@ -319,7 +380,8 @@ export default function DeliveryBoyDetailModal({
                           <View style={styles.infoRow}>
                             <Text style={styles.infoLabel}>Vehicle:</Text>
                             <Text style={styles.infoValue}>
-                              {boy.vehicleType} {boy.numberPlate ? `(${boy.numberPlate})` : ''}
+                              {boy.vehicleType}{' '}
+                              {boy.numberPlate ? `(${boy.numberPlate})` : ''}
                             </Text>
                           </View>
                         ) : null}
@@ -329,30 +391,56 @@ export default function DeliveryBoyDetailModal({
                       <View style={styles.profileActionsRow}>
                         {boy.phone ? (
                           <TouchableOpacity
-                            style={[styles.btnAction, { backgroundColor: '#059669' }]}
+                            style={[
+                              styles.btnAction,
+                              { backgroundColor: '#059669' },
+                            ]}
                             onPress={() => handleDial(boy.phone)}
                             activeOpacity={0.8}
                           >
-                            <Ionicons name="call" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                            <Text style={styles.btnActionText}>Call Partner</Text>
+                            <Icon
+                              name="call"
+                              size={15}
+                              color="#FFFFFF"
+                              style={{ marginRight: 6 }}
+                            />
+                            <Text style={styles.btnActionText}>
+                              Call Partner
+                            </Text>
                           </TouchableOpacity>
                         ) : null}
 
                         <TouchableOpacity
-                          style={[styles.btnAction, { backgroundColor: colors.primary }]}
+                          style={[
+                            styles.btnAction,
+                            { backgroundColor: colors.primary },
+                          ]}
                           onPress={() => setIsEditing(true)}
                           activeOpacity={0.8}
                         >
-                          <Ionicons name="pencil" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                          <Icon
+                            name="pencil"
+                            size={15}
+                            color="#FFFFFF"
+                            style={{ marginRight: 6 }}
+                          />
                           <Text style={styles.btnActionText}>Edit Profile</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                          style={[styles.btnAction, { backgroundColor: '#DC2626' }]}
+                          style={[
+                            styles.btnAction,
+                            { backgroundColor: '#DC2626' },
+                          ]}
                           onPress={() => setShowDeleteConfirm(true)}
                           activeOpacity={0.8}
                         >
-                          <Ionicons name="trash-outline" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                          <Icon
+                            name="trash-outline"
+                            size={15}
+                            color="#FFFFFF"
+                            style={{ marginRight: 6 }}
+                          />
                           <Text style={styles.btnActionText}>Remove</Text>
                         </TouchableOpacity>
                       </View>
@@ -393,11 +481,23 @@ export default function DeliveryBoyDetailModal({
                           return (
                             <TouchableOpacity
                               key={opt}
-                              style={[styles.dutyOption, isSel && styles.dutyOptionActive]}
+                              style={[
+                                styles.dutyOption,
+                                isSel && styles.dutyOptionActive,
+                              ]}
                               onPress={() => setStatus(opt)}
                             >
-                              <Text style={[styles.dutyOptionText, isSel && styles.dutyOptionTextActive]}>
-                                {opt === 'READY' ? 'Available' : opt === 'BUSY' ? 'Busy' : 'Offline'}
+                              <Text
+                                style={[
+                                  styles.dutyOptionText,
+                                  isSel && styles.dutyOptionTextActive,
+                                ]}
+                              >
+                                {opt === 'READY'
+                                  ? 'Available'
+                                  : opt === 'BUSY'
+                                  ? 'Busy'
+                                  : 'Offline'}
                               </Text>
                             </TouchableOpacity>
                           );
@@ -406,14 +506,31 @@ export default function DeliveryBoyDetailModal({
 
                       <View style={styles.formButtonRow}>
                         <TouchableOpacity
-                          style={[styles.btnAction, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
+                          style={[
+                            styles.btnAction,
+                            {
+                              backgroundColor: colors.surface,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                            },
+                          ]}
                           onPress={() => setIsEditing(false)}
                         >
-                          <Text style={[styles.btnActionText, { color: colors.textSecondary }]}>Cancel</Text>
+                          <Text
+                            style={[
+                              styles.btnActionText,
+                              { color: colors.textSecondary },
+                            ]}
+                          >
+                            Cancel
+                          </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                          style={[styles.btnAction, { backgroundColor: colors.primary }]}
+                          style={[
+                            styles.btnAction,
+                            { backgroundColor: colors.primary },
+                          ]}
                           onPress={handleSave}
                         >
                           <Text style={styles.btnActionText}>Save Changes</Text>
@@ -440,7 +557,14 @@ export default function DeliveryBoyDetailModal({
                     />
 
                     <View style={styles.filterChipRow}>
-                      {(['ALL', 'PENDING', 'PICKED_UP', 'DELIVERED'] as StatusFilter[]).map(st => {
+                      {(
+                        [
+                          'ALL',
+                          'PENDING',
+                          'PICKED_UP',
+                          'DELIVERED',
+                        ] as StatusFilter[]
+                      ).map(st => {
                         const isSel = statusFilter === st;
                         return (
                           <TouchableOpacity
@@ -449,11 +573,25 @@ export default function DeliveryBoyDetailModal({
                               setStatusFilter(st);
                               setCurrentPage(1);
                             }}
-                            style={[styles.filterChip, isSel && styles.filterChipActive]}
+                            style={[
+                              styles.filterChip,
+                              isSel && styles.filterChipActive,
+                            ]}
                             activeOpacity={0.7}
                           >
-                            <Text style={[styles.filterChipText, isSel && styles.filterChipTextActive]}>
-                              {st === 'ALL' ? 'All' : st === 'PENDING' ? 'Pending' : st === 'PICKED_UP' ? 'Picked Up' : 'Delivered'}
+                            <Text
+                              style={[
+                                styles.filterChipText,
+                                isSel && styles.filterChipTextActive,
+                              ]}
+                            >
+                              {st === 'ALL'
+                                ? 'All'
+                                : st === 'PENDING'
+                                ? 'Pending'
+                                : st === 'PICKED_UP'
+                                ? 'Picked Up'
+                                : 'Delivered'}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -469,12 +607,20 @@ export default function DeliveryBoyDetailModal({
                     </View>
                   ) : displayedOrders.length === 0 ? (
                     <View style={styles.centerBox}>
-                      <Ionicons name="receipt-outline" size={36} color={colors.textMuted} />
+                      <Icon
+                        name="receipt-outline"
+                        size={36}
+                        color={colors.textMuted}
+                      />
                       <Text style={styles.emptyTitle}>
-                        {activeTab === 'ASSIGNED' ? 'No Assigned Orders' : 'No Order History'}
+                        {activeTab === 'ASSIGNED'
+                          ? 'No Assigned Orders'
+                          : 'No Order History'}
                       </Text>
                       <Text style={styles.emptySubtitle}>
-                        {searchQuery ? 'No orders matched your search.' : 'No orders found for this partner.'}
+                        {searchQuery
+                          ? 'No orders matched your search.'
+                          : 'No orders found for this partner.'}
                       </Text>
                     </View>
                   ) : (
@@ -482,16 +628,29 @@ export default function DeliveryBoyDetailModal({
                       data={displayedOrders}
                       keyExtractor={item => String(item.id)}
                       renderItem={({ item }) => {
-                        const oNum = item.order_details?.order_number || `ORD-${item.order}`;
-                        const cName = item.order_details?.customer_name || item.order_details?.company_name || 'Customer';
-                        const total = item.order_details?.total_amount ? `₹${item.order_details.total_amount}` : '';
+                        const oNum =
+                          item.order_details?.order_number ||
+                          `ORD-${item.order}`;
+                        const cName =
+                          item.order_details?.customer_name ||
+                          item.order_details?.company_name ||
+                          'Customer';
+                        const total = item.order_details?.total_amount
+                          ? `₹${item.order_details.total_amount}`
+                          : '';
                         const dateStr = item.order_details?.created_at
-                          ? new Date(item.order_details.created_at).toLocaleDateString('en-IN')
+                          ? new Date(
+                              item.order_details.created_at,
+                            ).toLocaleDateString('en-IN')
                           : '';
 
                         const st = item.status.toLowerCase();
-                        const isPending = st === 'assigned' || st === 'pending' || st === 'accepted';
-                        const isPickedUp = st === 'picked_up' || st === 'on_the_way';
+                        const isPending =
+                          st === 'assigned' ||
+                          st === 'pending' ||
+                          st === 'accepted';
+                        const isPickedUp =
+                          st === 'picked_up' || st === 'on_the_way';
                         const isDelivered = st === 'delivered';
 
                         return (
@@ -514,7 +673,11 @@ export default function DeliveryBoyDetailModal({
                                     isDelivered && styles.pillTextDelivered,
                                   ]}
                                 >
-                                  {isPending ? 'Pending' : isPickedUp ? 'Picked Up' : 'Delivered'}
+                                  {isPending
+                                    ? 'Pending'
+                                    : isPickedUp
+                                    ? 'Picked Up'
+                                    : 'Delivered'}
                                 </Text>
                               </View>
                             </View>
@@ -523,12 +686,17 @@ export default function DeliveryBoyDetailModal({
 
                             <View style={styles.orderCardFooter}>
                               <Text style={styles.dateText}>{dateStr}</Text>
-                              {total ? <Text style={styles.totalText}>{total}</Text> : null}
+                              {total ? (
+                                <Text style={styles.totalText}>{total}</Text>
+                              ) : null}
                             </View>
                           </View>
                         );
                       }}
-                      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}
+                      contentContainerStyle={{
+                        paddingHorizontal: 16,
+                        paddingBottom: 16,
+                      }}
                       ListFooterComponent={
                         <PaginationControl
                           currentPage={currentPage}
@@ -856,12 +1024,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   pillPending: { backgroundColor: '#FEF3C7' },
-  pillPickedUp: { backgroundColor: '#FDEBE4', borderColor: '#F5C6B8' },
-  pillDelivered: { backgroundColor: '#FAF8F5', borderColor: '#EFEAE4' },
+  pillPickedUp: { backgroundColor: '#E8F3E5', borderColor: '#B9DDB3' },
+  pillDelivered: { backgroundColor: '#FFFFFF', borderColor: '#E4E5E9' },
   orderStatusText: { fontSize: 10, fontWeight: '700' },
   pillTextPending: { color: '#B45309' },
-  pillTextPickedUp: { color: '#8C331A' },
-  pillTextDelivered: { color: '#6B5E55' },
+  pillTextPickedUp: { color: '#0E6B2C' },
+  pillTextDelivered: { color: '#5F6064' },
   customerText: {
     fontSize: 12,
     color: colors.textSecondary,

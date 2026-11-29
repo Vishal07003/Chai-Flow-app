@@ -1,59 +1,24 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createDrawerNavigator } from '@react-navigation/drawer';
 import BottomTabs from './BottomTabs';
-import HomeScreen from '../Screens/delivery/HomeScreen';
-import OrdersScreen from '../Screens/delivery/OrdersScreen';
 import OrderDetailsScreen from '../Screens/delivery/OrderDetailsScreen';
-import DeliveryHistoryScreen from '../Screens/delivery/HistoryScreen';
 import NotificationsScreen from '../Screens/delivery/NotificationsScreen';
-import ProfileScreen from '../Screens/delivery/ProfileScreen';
-import SettingsScreen from '../Screens/delivery/SettingsScreen';
-import ProfileDrawer from '../components/profile/ProfileDrawer';
+import NewOrderScreen from '../Screens/delivery/NewOrderScreen';
 
 export type DeliveryStackParamList = {
-  Home: undefined;
   MainTabs: undefined;
-  Orders: undefined;
-  OrderDetails: { order?: any; delivery?: any; deliveryId?: number | string };
-  History: undefined;
+  OrderDetails: {
+    delivery?: any;
+    deliveryId?: number | string;
+    openDeliver?: boolean;
+  };
   Notifications: undefined;
-  Profile: undefined;
-  Settings: undefined;
+  NewOrder: undefined;
 };
 
 const Stack = createNativeStackNavigator<DeliveryStackParamList>();
-const Drawer = createDrawerNavigator();
 
-function DeliveryDrawerNavigator() {
-  return (
-    <Drawer.Navigator
-      drawerContent={props => <ProfileDrawer {...props} />}
-      screenOptions={{
-        headerShown: false,
-        drawerPosition: 'right',
-        drawerType: 'front',
-        swipeEnabled: true,
-        swipeEdgeWidth: 60,
-        overlayColor: 'rgba(0, 0, 0, 0.45)',
-        sceneStyle: { backgroundColor: '#FAF8F5' },
-        drawerStyle: {
-          width: '66%',
-          maxWidth: 285,
-          backgroundColor: '#FFFFFF',
-          shadowColor: '#000',
-          shadowOffset: { width: -4, height: 0 },
-          shadowOpacity: 0.15,
-          shadowRadius: 10,
-          elevation: 10,
-        },
-      }}
-    >
-      <Drawer.Screen name="BottomTabs" component={BottomTabs} />
-    </Drawer.Navigator>
-  );
-}
-
+/** Partner app: three tabs (Today, History, Profile) + order detail and notifications on top. */
 export default function DeliveryNavigator() {
   return (
     <Stack.Navigator
@@ -61,16 +26,13 @@ export default function DeliveryNavigator() {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
+        contentStyle: { backgroundColor: '#FFFFFF' },
       }}
     >
-      <Stack.Screen name="MainTabs" component={DeliveryDrawerNavigator} />
-      <Stack.Screen name="Home" component={HomeScreen} />
-      <Stack.Screen name="Orders" component={OrdersScreen} />
+      <Stack.Screen name="MainTabs" component={BottomTabs} />
       <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
-      <Stack.Screen name="History" component={DeliveryHistoryScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
-      <Stack.Screen name="Profile" component={ProfileScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="NewOrder" component={NewOrderScreen} />
     </Stack.Navigator>
   );
 }

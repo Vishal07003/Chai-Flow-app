@@ -451,11 +451,11 @@ export const reportsService = {
       if (params.filter_type === 'last_month') periodSlug = 'Last_Month';
       else if (params.filter_type === 'last_3_months') periodSlug = 'Last_3_Months';
       else if (params.filter_type === 'custom') periodSlug = `Custom_${params.from_date || 'start'}_to_${params.to_date || 'end'}`;
-      filename = `ChaiFlow_Business_Report_${periodSlug}.${ext}`;
+      filename = `BasantFoods_Business_Report_${periodSlug}.${ext}`;
     } else {
       const cleanType = reportType.replace(/[^a-zA-Z0-9_-]/g, '_');
       const timestamp = new Date().toISOString().slice(0, 10);
-      filename = `ChaiFlow_${cleanType}_${timestamp}.${ext}`;
+      filename = `BasantFoods_${cleanType}_${timestamp}.${ext}`;
     }
     const filePath = `${RNFS.DocumentDirectoryPath}/${filename}`;
 

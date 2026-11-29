@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from './Icon';
 import { colors, shadows } from '../../theme';
 
 interface FloatingButtonProps {
@@ -21,7 +21,7 @@ export default function FloatingButton({
       onPress={onPress}
       accessibilityLabel="Add New"
     >
-      <Ionicons name={iconName} size={28} color={colors.onPrimary} />
+      <Icon name={iconName} size={28} color={colors.onPrimary} />
     </TouchableOpacity>
   );
 }

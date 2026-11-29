@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
   Modal,
   ScrollView,
   StyleSheet,
@@ -12,11 +10,11 @@ import {
   Platform,
   Keyboard,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { Text, TextInput } from './AppText';
+import Icon from './Icon';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
 import { useApp } from '../../context/AppContext';
 import { validation } from '../../utils/validation';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export interface DeliveryPartnerDropdownProps {
   selectedPartnerId: number | null;
@@ -175,10 +173,10 @@ export default function DeliveryPartnerDropdown({
         accessibilityLabel="Select Delivery Partner"
       >
         <View style={styles.triggerContent}>
-          <Ionicons
+          <Icon
             name={selectedPartner ? 'bicycle' : 'bicycle-outline'}
             size={18}
-            color={selectedPartner ? '#8C331A' : '#8E8278'}
+            color={selectedPartner ? '#0E6B2C' : '#6E6F73'}
             style={{ marginRight: 8 }}
           />
 
@@ -209,10 +207,10 @@ export default function DeliveryPartnerDropdown({
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Clear selection"
             >
-              <Ionicons name="close-circle" size={17} color="#A89F97" />
+              <Icon name="close-circle" size={17} color="#9FA0A4" />
             </TouchableOpacity>
           )}
-          <Ionicons name="chevron-down" size={18} color="#8E8278" />
+          <Icon name="chevron-down" size={18} color="#6E6F73" />
         </View>
       </TouchableOpacity>
 
@@ -236,24 +234,24 @@ export default function DeliveryPartnerDropdown({
                 style={styles.modalCloseBtn}
                 accessibilityLabel="Close"
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
             {/* Search Input by Name or Mobile Number */}
             <View style={styles.searchBarBox}>
-              <Ionicons name="search-outline" size={17} color="#8E8278" style={{ marginRight: 8 }} />
+              <Icon name="search-outline" size={17} color="#6E6F73" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search by partner name or mobile..."
-                placeholderTextColor="#A0958D"
+                placeholderTextColor="#95969A"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 autoCorrect={false}
               />
               {searchQuery.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={16} color="#8E8278" />
+                  <Icon name="close-circle" size={16} color="#6E6F73" />
                 </TouchableOpacity>
               )}
             </View>
@@ -264,7 +262,7 @@ export default function DeliveryPartnerDropdown({
               onPress={handleOpenAddPartner}
               activeOpacity={0.8}
             >
-              <Ionicons name="person-add" size={16} color="#8C331A" style={{ marginRight: 8 }} />
+              <Icon name="person-add" size={16} color="#0E6B2C" style={{ marginRight: 8 }} />
               <Text style={styles.addPartnerBannerText}>+ Add Delivery Partner</Text>
             </TouchableOpacity>
 
@@ -276,7 +274,7 @@ export default function DeliveryPartnerDropdown({
             >
               {loading ? (
                 <View style={styles.centerLoading}>
-                  <ActivityIndicator color="#8C331A" size="small" />
+                  <ActivityIndicator color="#0E6B2C" size="small" />
                   <Text style={styles.loadingText}>Loading fleet partners...</Text>
                 </View>
               ) : (
@@ -295,7 +293,7 @@ export default function DeliveryPartnerDropdown({
                       activeOpacity={0.7}
                     >
                       <View style={styles.partnerAvatarCircleUnassigned}>
-                        <Ionicons name="person-outline" size={16} color="#6B5E55" />
+                        <Icon name="person-outline" size={16} color="#5F6064" />
                       </View>
 
                       <View style={{ flex: 1, marginLeft: 10 }}>
@@ -304,7 +302,7 @@ export default function DeliveryPartnerDropdown({
                       </View>
 
                       {selectedPartnerId === null && (
-                        <Ionicons name="checkmark-circle" size={20} color="#8C331A" />
+                        <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
                       )}
                     </TouchableOpacity>
                   )}
@@ -312,7 +310,7 @@ export default function DeliveryPartnerDropdown({
                   {/* Filtered Partner Rows */}
                   {filteredPartners.length === 0 ? (
                     <View style={styles.emptyResultsBox}>
-                      <Ionicons name="bicycle-outline" size={32} color="#D1C7BD" />
+                      <Icon name="bicycle-outline" size={32} color="#C7C8CC" />
                       <Text style={styles.emptyResultsText}>No delivery partners found</Text>
                       <Text style={styles.emptyResultsSub}>Try a different name or mobile number</Text>
                     </View>
@@ -339,10 +337,10 @@ export default function DeliveryPartnerDropdown({
                               isSelected && styles.partnerAvatarCircleSelected,
                             ]}
                           >
-                            <Ionicons
+                            <Icon
                               name="bicycle"
                               size={16}
-                              color={isSelected ? '#8C331A' : '#554A42'}
+                              color={isSelected ? '#0E6B2C' : '#4A4B4F'}
                             />
                           </View>
 
@@ -357,7 +355,7 @@ export default function DeliveryPartnerDropdown({
                           </View>
 
                           {isSelected && (
-                            <Ionicons name="checkmark-circle" size={20} color="#8C331A" />
+                            <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
                           )}
                         </TouchableOpacity>
                       );
@@ -391,13 +389,13 @@ export default function DeliveryPartnerDropdown({
                 onPress={() => setAddModalVisible(false)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#554A42" />
+                <Icon name="close" size={20} color="#4A4B4F" />
               </TouchableOpacity>
             </View>
 
             {formError ? (
               <View style={styles.errorBanner}>
-                <Ionicons name="alert-circle" size={16} color="#DC2626" style={{ marginRight: 6 }} />
+                <Icon name="alert-circle" size={16} color="#DC2626" style={{ marginRight: 6 }} />
                 <Text style={styles.errorBannerText}>{formError}</Text>
               </View>
             ) : null}
@@ -406,7 +404,7 @@ export default function DeliveryPartnerDropdown({
             <TextInput
               style={styles.subInput}
               placeholder="e.g. Ramesh Kumar"
-              placeholderTextColor="#A0958D"
+              placeholderTextColor="#95969A"
               value={newPartnerName}
               onChangeText={setNewPartnerName}
               autoCapitalize="words"
@@ -416,7 +414,7 @@ export default function DeliveryPartnerDropdown({
             <TextInput
               style={styles.subInput}
               placeholder="e.g. 9876543210"
-              placeholderTextColor="#A0958D"
+              placeholderTextColor="#95969A"
               keyboardType="phone-pad"
               maxLength={10}
               value={newPartnerPhone}
@@ -456,7 +454,7 @@ export default function DeliveryPartnerDropdown({
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Icon name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                   <Text style={styles.savePartnerBtnText}>Save & Assign Partner</Text>
                 </>
               )}
@@ -481,13 +479,13 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8E8278',
+    color: '#6E6F73',
     letterSpacing: 0.5,
   },
   optionalBadge: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#A0958D',
+    color: '#95969A',
     letterSpacing: 0.5,
   },
   dropdownTrigger: {
@@ -496,13 +494,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 10,
     paddingHorizontal: 12,
     minHeight: 46,
   },
   dropdownTriggerActive: {
-    borderColor: '#8C331A',
+    borderColor: '#0E6B2C',
     backgroundColor: '#FEFDFC',
   },
   triggerContent: {
@@ -512,16 +510,16 @@ const styles = StyleSheet.create({
   },
   placeholderText: {
     fontSize: 13,
-    color: '#8E8278',
+    color: '#6E6F73',
   },
   selectedNameText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   selectedPhoneText: {
     fontSize: 11,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 1,
   },
   triggerRight: {
@@ -555,33 +553,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
     paddingBottom: 8,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2A2421',
+    color: '#232428',
   },
   modalSubTitle: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 1,
   },
   modalCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   searchBarBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 8,
     paddingHorizontal: 10,
     height: 40,
@@ -590,16 +588,16 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#2A2421',
+    color: '#232428',
     paddingVertical: 0,
   },
   addPartnerBannerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FEF9F6',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#F3DDD2',
+    borderColor: '#E0E1E5',
     borderRadius: 8,
     paddingVertical: 9,
     marginBottom: 10,
@@ -607,7 +605,7 @@ const styles = StyleSheet.create({
   addPartnerBannerText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   listContainer: {
     maxHeight: 280,
@@ -618,7 +616,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 6,
   },
   partnerRowItem: {
@@ -628,38 +626,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F5EFEA',
+    borderBottomColor: '#FFFFFF',
   },
   partnerRowItemSelected: {
-    backgroundColor: '#FEF9F6',
+    backgroundColor: '#FFFFFF',
   },
   partnerAvatarCircle: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#F5EBE6',
+    backgroundColor: '#EBECF0',
     justifyContent: 'center',
     alignItems: 'center',
   },
   partnerAvatarCircleSelected: {
-    backgroundColor: '#F7DDD2',
+    backgroundColor: '#E2E3E7',
   },
   partnerAvatarCircleUnassigned: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#EFECE8',
+    backgroundColor: '#EAEBEF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   partnerItemName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   partnerItemPhone: {
     fontSize: 11,
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 1,
   },
   emptyResultsBox: {
@@ -669,12 +667,12 @@ const styles = StyleSheet.create({
   emptyResultsText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
     marginTop: 6,
   },
   emptyResultsSub: {
     fontSize: 11,
-    color: '#A0958D',
+    color: '#95969A',
     marginTop: 2,
   },
   addPartnerCard: {
@@ -690,20 +688,20 @@ const styles = StyleSheet.create({
   subInputLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#8E8278',
+    color: '#6E6F73',
     letterSpacing: 0.5,
     marginTop: 8,
     marginBottom: 4,
   },
   subInput: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 8,
     paddingHorizontal: 12,
     height: 42,
     fontSize: 13,
-    color: '#2A2421',
+    color: '#232428',
   },
   vehicleRow: {
     flexDirection: 'row',
@@ -715,19 +713,19 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 8,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 8,
   },
   vehiclePillActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   vehiclePillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   vehiclePillTextActive: {
     color: '#FFFFFF',
@@ -737,13 +735,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     borderRadius: 10,
     height: 46,
     marginTop: 4,
   },
   savePartnerBtnDisabled: {
-    backgroundColor: '#B5AAA2',
+    backgroundColor: '#AAABAF',
   },
   savePartnerBtnText: {
     color: '#FFFFFF',

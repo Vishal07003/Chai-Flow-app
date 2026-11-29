@@ -1,4 +1,4 @@
-// Chai Flow Executive Ledger Design System - Spacing
+// Basant Foods Executive Ledger Design System - Spacing
 
 export const spacing = {
   XS: 4,

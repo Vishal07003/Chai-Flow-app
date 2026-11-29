@@ -2,20 +2,21 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   Animated,
   PanResponder,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { useNavigation } from '@react-navigation/native';
-import DeliveryHeader from '../../components/delivery/DeliveryHeader';
+import DeliveryHeader from '../../components/common/ScreenHeader';
+import { useT } from '../../i18n/LanguageContext';
 import { useApp, NotificationItem } from '../../context/AppContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { AppToast } from '../../utils/toast';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import { shadows } from '../../theme';
 
 interface SwipeableDeliveryNotificationProps {
   item: NotificationItem;
@@ -97,7 +98,7 @@ function SwipeableDeliveryNotification({
           style={styles.swipeDeleteContent}
           onPress={() => onRequestDelete(item.id)}
         >
-          <Ionicons name="trash-outline" size={22} color="#FFFFFF" />
+          <Icon name="trash-outline" size={22} color="#FFFFFF" />
           <Text style={styles.swipeDeleteText}>Delete</Text>
         </TouchableOpacity>
       </View>
@@ -123,7 +124,7 @@ function SwipeableDeliveryNotification({
           }}
         >
           <View style={styles.iconCircle}>
-            <Ionicons name="notifications" size={20} color="#059669" />
+            <Icon name="notifications" size={20} color="#059669" />
           </View>
 
           <View style={styles.contentWrapper}>
@@ -140,7 +141,7 @@ function SwipeableDeliveryNotification({
             style={styles.deleteBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="trash-outline" size={18} color="#9CA3AF" />
+            <Icon name="trash-outline" size={18} color="#9CA3AF" />
           </TouchableOpacity>
         </TouchableOpacity>
       </Animated.View>
@@ -150,6 +151,7 @@ function SwipeableDeliveryNotification({
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<any>();
+  const { t } = useT();
   const {
     notifications,
     markAllNotificationsAsRead,
@@ -162,14 +164,12 @@ export default function NotificationsScreen() {
     if (!item.isRead) {
       markNotificationAsRead(item.id);
     }
-    const orderId = item.data?.order_id || (item.data?.type === 'delivery_assigned' ? item.data?.order_id : null);
+    // Only a delivery id opens a delivery (an order id is a different record). Otherwise show Today.
     const deliveryId = item.data?.delivery_id;
-    if (orderId || deliveryId) {
-      navigation.navigate('OrderDetails', {
-        deliveryId: deliveryId || orderId,
-        orderId: orderId,
-        order: { id: orderId, delivery_id: deliveryId },
-      });
+    if (deliveryId) {
+      navigation.navigate('OrderDetails', { deliveryId });
+    } else if (item.data?.order_id) {
+      navigation.navigate('MainTabs', { screen: 'Home' });
     }
   };
 
@@ -190,13 +190,19 @@ export default function NotificationsScreen() {
     try {
       setIsDeleting(true);
       await deleteNotification(targetDeleteId);
-      AppToast.success('Notification Deleted', 'The notification has been removed.');
+      AppToast.success(
+        'Notification Deleted',
+        'The notification has been removed.',
+      );
       setConfirmDialogVisible(false);
       setTargetDeleteId(null);
       setOpenCardId(null);
     } catch (err: any) {
       console.log('Error deleting delivery notification:', err);
-      AppToast.error('Delete Failed', 'Could not delete notification. Please try again.');
+      AppToast.error(
+        'Delete Failed',
+        'Could not delete notification. Please try again.',
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -210,16 +216,21 @@ export default function NotificationsScreen() {
 
   const handleClearAll = () => {
     clearAllNotifications();
-    AppToast.info('Notifications Cleared', 'All notifications have been cleared.');
+    AppToast.info(
+      'Notifications Cleared',
+      'All notifications have been cleared.',
+    );
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <DeliveryHeader title="Partner Notifications" showBack={true} />
+      <DeliveryHeader title={t('profile.notifications')} showBack hideBell />
 
       {/* Action Bar */}
       <View style={styles.topRow}>
-        <Text style={styles.countText}>{notifications.length} Notifications</Text>
+        <Text style={styles.countText}>
+          {notifications.length} Notifications
+        </Text>
 
         <View style={styles.actionBtnsGroup}>
           {notifications.length > 0 && (
@@ -235,7 +246,7 @@ export default function NotificationsScreen() {
                 onPress={handleClearAll}
                 style={styles.clearAllBtn}
               >
-                <Ionicons name="trash-outline" size={14} color="#EF4444" />
+                <Icon name="trash-outline" size={14} color="#EF4444" />
                 <Text style={styles.clearAllText}>Clear All</Text>
               </TouchableOpacity>
             </>
@@ -251,7 +262,7 @@ export default function NotificationsScreen() {
         {notifications.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconBg}>
-              <Ionicons
+              <Icon
                 name="notifications-off-outline"
                 size={40}
                 color="#059669"
@@ -298,7 +309,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: '#FFFFFF',
   },
   topRow: {
     flexDirection: 'row',
@@ -325,7 +336,7 @@ const styles = StyleSheet.create({
   markReadText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   clearAllBtn: {
     flexDirection: 'row',
@@ -394,13 +405,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: '#E8EDF2',
     borderLeftWidth: 4,
-    borderLeftColor: '#8C331A',
+    borderLeftColor: '#0E6B2C',
   },
   iconCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E8EDF2',
     justifyContent: 'center',
@@ -444,7 +455,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E8EDF2',
     justifyContent: 'center',

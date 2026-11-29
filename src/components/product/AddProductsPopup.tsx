@@ -2,16 +2,15 @@ import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
   Modal,
   FlatList,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, radius, spacing, shadows } from '../../theme';
+import { Text, TextInput } from '../common/AppText';
+import Icon from '../common/Icon';
+import { colors, radius, shadows } from '../../theme';
 import { BackendProduct } from '../../services/product.service';
 
 interface AddProductsPopupProps {
@@ -81,14 +80,14 @@ export default function AddProductsPopup({
               <Text style={styles.subtitle}>Choose products from catalog</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <Icon name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           {/* Search Bar */}
 
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={colors.textMuted} style={styles.searchIcon} />
+            <Icon name="search" size={18} color={colors.textMuted} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search product name or unit..."
@@ -98,7 +97,7 @@ export default function AddProductsPopup({
             />
             {searchQuery ? (
               <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                <Icon name="close-circle" size={16} color={colors.textMuted} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -111,7 +110,7 @@ export default function AddProductsPopup({
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
-                <Ionicons name="basket-outline" size={40} color={colors.textMuted} />
+                <Icon name="basket-outline" size={40} color={colors.textMuted} />
                 <Text style={styles.emptyText}>No matching products found</Text>
               </View>
             }
@@ -125,7 +124,7 @@ export default function AddProductsPopup({
                   activeOpacity={0.7}
                 >
                   <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-                    {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                    {isSelected && <Icon name="checkmark" size={14} color="#FFFFFF" />}
                   </View>
                   <View style={styles.productInfo}>
                     <Text style={[styles.productName, isSelected && styles.productNameSelected]}>
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
   },
   productRowSelected: {
     borderColor: colors.primary,
-    backgroundColor: '#FDF8F5',
+    backgroundColor: '#FFFFFF',
   },
   checkbox: {
     width: 20,

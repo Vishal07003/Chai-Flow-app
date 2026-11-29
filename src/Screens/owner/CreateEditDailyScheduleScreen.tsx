@@ -2,19 +2,18 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
-  TextInput,
   Modal,
   FlatList,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { Header, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker, format24To12, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
+import Icon from '../../components/common/Icon';
+import { Header, DeliveryPartnerDropdown, AppDatePicker, format24To12, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
 import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
 import { AddProductsPopup } from '../../components/product';
 import { useApp } from '../../context/AppContext';
@@ -671,7 +670,7 @@ export default function CreateEditDailyScheduleScreen({
                 style={styles.changeCustomerButton}
                 onPress={() => setIsCustomerModalVisible(true)}
               >
-                <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
+                <Icon name="swap-horizontal" size={16} color={colors.primary} />
                 <Text style={styles.changeCustomerText}>Change</Text>
               </TouchableOpacity>
             </View>
@@ -680,7 +679,7 @@ export default function CreateEditDailyScheduleScreen({
               style={styles.selectCustomerPlaceholder}
               onPress={() => setIsCustomerModalVisible(true)}
             >
-              <Ionicons name="person-add-outline" size={22} color={colors.primary} />
+              <Icon name="person-add-outline" size={22} color={colors.primary} />
               <Text style={styles.selectCustomerPlaceholderText}>
                 Select Customer from Directory
               </Text>
@@ -908,7 +907,7 @@ export default function CreateEditDailyScheduleScreen({
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+              <Icon name="checkmark-circle-outline" size={20} color="#FFFFFF" />
               <Text style={styles.saveButtonText}>
                 {existingSchedule ? 'Update Schedule' : 'Create Daily Schedule'}
               </Text>
@@ -932,12 +931,12 @@ export default function CreateEditDailyScheduleScreen({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select Customer</Text>
               <TouchableOpacity onPress={() => setIsCustomerModalVisible(false)}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
+                <Icon name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.modalSearchBox}>
-              <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+              <Icon name="search-outline" size={18} color={colors.textSecondary} />
               <TextInput
                 style={styles.modalSearchInput}
                 placeholder="Search by name or phone..."
@@ -947,7 +946,7 @@ export default function CreateEditDailyScheduleScreen({
               />
               {customerSearchQuery ? (
                 <TouchableOpacity onPress={() => setCustomerSearchQuery('')}>
-                  <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+                  <Icon name="close-circle" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -959,7 +958,7 @@ export default function CreateEditDailyScheduleScreen({
                 setIsAddCustomerModalVisible(true);
               }}
             >
-              <Ionicons name="person-add-outline" size={18} color={colors.primary} />
+              <Icon name="person-add-outline" size={18} color={colors.primary} />
               <Text style={styles.modalAddNewBtnText}>+ Add New Customer</Text>
             </TouchableOpacity>
 
@@ -1026,13 +1025,13 @@ export default function CreateEditDailyScheduleScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   loadingText: {
     ...typography.body,
@@ -1051,7 +1050,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     ...shadows.sm,
     borderWidth: 1,
-    borderColor: '#F0ECE6',
+    borderColor: '#EBECF0',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1098,7 +1097,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#EFEAE3',
+    borderColor: '#E9EAEE',
   },
   customerInfoLeft: {
     flex: 1,
@@ -1158,7 +1157,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.primary + '50',
     borderStyle: 'dashed',
-    backgroundColor: '#FAF5F2',
+    backgroundColor: '#FFFFFF',
   },
   selectCustomerPlaceholderText: {
     fontSize: 14,
@@ -1186,7 +1185,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#D1C7BD',
+    backgroundColor: '#C7C8CC',
     padding: 2,
     justifyContent: 'center',
   },
@@ -1243,7 +1242,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F0ECE6',
+    backgroundColor: '#EBECF0',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
@@ -1276,7 +1275,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: '#DCD4CC',
+    borderColor: '#D3D4D8',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
   },
@@ -1301,7 +1300,7 @@ const styles = StyleSheet.create({
   textInput: {
     backgroundColor: '#FBF9F7',
     borderWidth: 1,
-    borderColor: '#E2DBD2',
+    borderColor: '#DADBDF',
     borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1325,12 +1324,12 @@ const styles = StyleSheet.create({
   emptyProductsPlaceholder: {
     padding: spacing.lg,
     borderWidth: 1.5,
-    borderColor: '#E2DBD2',
+    borderColor: '#DADBDF',
     borderStyle: 'dashed',
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   emptyProductsPlaceholderText: {
     fontSize: 12,
@@ -1346,7 +1345,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE3',
+    borderBottomColor: '#E9EAEE',
     marginBottom: 6,
   },
   tableHeaderCell: {
@@ -1360,7 +1359,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F4EFEB',
+    borderBottomColor: '#FFFFFF',
   },
   productRowName: {
     fontSize: 13,
@@ -1380,7 +1379,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FBF9F7',
     borderWidth: 1,
-    borderColor: '#DCD4CC',
+    borderColor: '#D3D4D8',
     borderRadius: radius.sm,
     paddingHorizontal: 6,
     height: 34,
@@ -1407,7 +1406,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE3',
+    borderTopColor: '#E9EAEE',
   },
   slotBreakdownHeaderTitle: {
     fontSize: 11,
@@ -1427,7 +1426,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FDFBF9',
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#ECE5DC',
+    borderColor: '#E4E5E9',
     padding: spacing.sm,
     marginBottom: spacing.sm,
   },
@@ -1436,7 +1435,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE3',
+    borderBottomColor: '#E9EAEE',
     paddingBottom: 6,
     marginBottom: 8,
   },
@@ -1503,7 +1502,7 @@ const styles = StyleSheet.create({
   slotQtyInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DCD4CC',
+    borderColor: '#D3D4D8',
     borderRadius: radius.sm,
     width: 50,
     height: 32,
@@ -1525,14 +1524,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FBF9F7',
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#ECE5DC',
+    borderColor: '#E4E5E9',
     padding: spacing.sm,
     marginTop: spacing.xs,
   },
   summaryTableHeader: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2DBD2',
+    borderBottomColor: '#DADBDF',
     paddingBottom: 6,
     marginBottom: 6,
   },
@@ -1576,7 +1575,7 @@ const styles = StyleSheet.create({
   slotSubtotalsList: {
     marginTop: spacing.sm,
     padding: spacing.sm,
-    backgroundColor: '#FAF5F2',
+    backgroundColor: '#FFFFFF',
     borderRadius: radius.sm,
   },
   slotSubtotalsTitle: {
@@ -1601,7 +1600,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#ECE5DC',
+    backgroundColor: '#E4E5E9',
     marginVertical: spacing.sm,
   },
   totalRow: {
@@ -1633,7 +1632,7 @@ const styles = StyleSheet.create({
   discountInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DCD4CC',
+    borderColor: '#D3D4D8',
     borderRadius: radius.sm,
     width: 44,
     height: 28,
@@ -1721,7 +1720,7 @@ const styles = StyleSheet.create({
   modalSearchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F2EE',
+    backgroundColor: '#FFFFFF',
     borderRadius: radius.md,
     paddingHorizontal: 10,
     marginBottom: spacing.sm,
@@ -1754,7 +1753,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE6',
+    borderBottomColor: '#EBECF0',
   },
   avatarPlaceholderSmall: {
     width: 36,

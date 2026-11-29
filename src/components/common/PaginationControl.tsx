@@ -1,7 +1,12 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Text } from './AppText';
+import Icon from './Icon';
+import { colors, radius } from '../../theme';
 
 export interface PaginationControlProps {
   currentPage: number;
@@ -73,7 +78,7 @@ export default function PaginationControl({
           style={[styles.navBtn, !canGoPrev && styles.navBtnDisabled]}
           activeOpacity={0.7}
         >
-          <Ionicons
+          <Icon
             name="chevron-back"
             size={16}
             color={canGoPrev ? colors.primary : colors.textMuted}
@@ -99,7 +104,7 @@ export default function PaginationControl({
           <Text style={[styles.navBtnText, !canGoNext && styles.navBtnTextDisabled]}>
             Next
           </Text>
-          <Ionicons
+          <Icon
             name="chevron-forward"
             size={16}
             color={canGoNext ? colors.primary : colors.textMuted}

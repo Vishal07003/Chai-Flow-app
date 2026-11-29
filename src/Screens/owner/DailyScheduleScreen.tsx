@@ -2,25 +2,22 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   ActivityIndicator,
   RefreshControl,
   Modal,
-  Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { Header, FloatingButton, AppDatePicker } from '../../components/common';
 import orderService, {
   DailyDeliverySchedule,
 } from '../../services/order.service';
 import AppToast from '../../utils/toast';
 import { formatTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 interface DailyScheduleScreenProps {
   navigation: any;
@@ -161,7 +158,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
       <View style={styles.stickySearchContainer}>
         {/* Search Bar */}
         <View style={styles.searchBar}>
-          <Ionicons
+          <Icon
             name="search-outline"
             size={18}
             color="#888"
@@ -169,14 +166,14 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
           />
           <TextInput
             placeholder="Search by customer, partner or area..."
-            placeholderTextColor="#988E85"
+            placeholderTextColor="#8E8F93"
             style={styles.searchInput}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#999" />
+              <Icon name="close-circle" size={18} color="#999" />
             </TouchableOpacity>
           )}
         </View>
@@ -224,8 +221,8 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#8C331A"
-            colors={['#8C331A']}
+            tintColor="#0E6B2C"
+            colors={['#0E6B2C']}
           />
         }
       >
@@ -259,7 +256,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
 
             <View style={styles.heroSubCol}>
               <View style={styles.dotLabelRow}>
-                <View style={[styles.dot, { backgroundColor: '#8C331A' }]} />
+                <View style={[styles.dot, { backgroundColor: '#0E6B2C' }]} />
                 <Text style={styles.heroSubLabel}>EST. DAILY VALUE</Text>
               </View>
               <Text style={styles.heroSubValueChai}>₹{totalDailyValue.toLocaleString('en-IN')}</Text>
@@ -270,12 +267,12 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
         {/* 4. Schedule Cards Listing */}
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#8C331A" />
+            <ActivityIndicator size="large" color="#0E6B2C" />
             <Text style={styles.loadingText}>Loading delivery schedules...</Text>
           </View>
         ) : filteredSchedules.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Ionicons name="calendar-outline" size={48} color="#D1D5DB" style={{ marginBottom: 12 }} />
+            <Icon name="calendar-outline" size={48} color="#D1D5DB" style={{ marginBottom: 12 }} />
             <Text style={styles.emptyTitle}>No Schedules Found</Text>
             <Text style={styles.emptySubtitle}>
               {searchQuery.trim()
@@ -352,19 +349,19 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                 {/* Timing & Weekdays Badge Strip */}
                 <View style={styles.timeStrip}>
                   <View style={styles.timeStripItem}>
-                    <Ionicons name="time" size={14} color="#8C331A" style={{ marginRight: 5 }} />
+                    <Icon name="time" size={14} color="#0E6B2C" style={{ marginRight: 5 }} />
                     <Text style={styles.timeStripValue}>{timeDisplay}</Text>
                   </View>
                   <View style={styles.timeStripDivider} />
                   <View style={styles.timeStripItem}>
-                    <Ionicons name="calendar-outline" size={13} color="#6B7280" style={{ marginRight: 5 }} />
+                    <Icon name="calendar-outline" size={13} color="#6B7280" style={{ marginRight: 5 }} />
                     <Text style={styles.timeStripDays} numberOfLines={1}>{daysLabel}</Text>
                   </View>
                 </View>
 
                 {/* Fixed Delivery Partner */}
                 <View style={styles.partnerRow}>
-                  <Ionicons name="bicycle-outline" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+                  <Icon name="bicycle-outline" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
                   <Text style={styles.partnerText}>
                     Fixed Partner: <Text style={styles.partnerTextBold}>{sched.delivery_partner_name}</Text>
                   </Text>
@@ -372,7 +369,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
 
                 {/* Scheduled Product Items Summary */}
                 <View style={styles.itemsBox}>
-                  <Ionicons name="cafe-outline" size={14} color="#8C331A" style={{ marginRight: 6, marginTop: 1 }} />
+                  <Icon name="fast-food-outline" size={14} color="#0E6B2C" style={{ marginRight: 6, marginTop: 1 }} />
                   <Text style={styles.itemsText} numberOfLines={2}>
                     {itemsList || 'No products configured'}
                   </Text>
@@ -408,7 +405,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                       }
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="eye-outline" size={13} color="#4B5563" style={{ marginRight: 4 }} />
+                      <Icon name="eye-outline" size={13} color="#4B5563" style={{ marginRight: 4 }} />
                       <Text style={styles.actionBtnText}>View</Text>
                     </TouchableOpacity>
 
@@ -419,8 +416,8 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                       }
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="create-outline" size={13} color="#8C331A" style={{ marginRight: 4 }} />
-                      <Text style={[styles.actionBtnText, { color: '#8C331A' }]}>Edit</Text>
+                      <Icon name="create-outline" size={13} color="#0E6B2C" style={{ marginRight: 4 }} />
+                      <Text style={[styles.actionBtnText, { color: '#0E6B2C' }]}>Edit</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -430,7 +427,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                       onPress={() => handleTogglePauseResume(sched)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons
+                      <Icon
                         name={sched.is_active ? 'pause-circle-outline' : 'play-circle-outline'}
                         size={13}
                         color={sched.is_active ? '#D97706' : '#10B981'}
@@ -451,7 +448,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                       onPress={() => handleOpenCancelDate(sched)}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="close-circle-outline" size={13} color="#EF4444" style={{ marginRight: 4 }} />
+                      <Icon name="close-circle-outline" size={13} color="#EF4444" style={{ marginRight: 4 }} />
                       <Text style={[styles.actionBtnText, { color: '#EF4444' }]}>Cancel Today</Text>
                     </TouchableOpacity>
                   </View>
@@ -479,11 +476,11 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
           <View style={styles.cancelBox}>
             <View style={styles.cancelHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="alert-circle" size={20} color="#EF4444" style={{ marginRight: 6 }} />
+                <Icon name="alert-circle" size={20} color="#EF4444" style={{ marginRight: 6 }} />
                 <Text style={styles.cancelTitle}>Cancel Delivery Date</Text>
               </View>
               <TouchableOpacity onPress={() => setCancelModalVisible(false)}>
-                <Ionicons name="close" size={20} color="#6B7280" />
+                <Icon name="close" size={20} color="#6B7280" />
               </TouchableOpacity>
             </View>
 
@@ -538,15 +535,15 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   stickySearchContainer: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
+    borderBottomColor: '#FFFFFF',
   },
   searchBar: {
     flexDirection: 'row',
@@ -556,7 +553,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 44,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -570,7 +567,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#1F2937',
-    fontFamily: 'Inter-Regular',
     padding: 0,
   },
   filterRow: {
@@ -587,16 +583,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activeChip: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   inactiveChip: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   chipText: {
     fontSize: 12,
-    fontFamily: 'Inter-Medium',
   },
   activeChipText: {
     color: '#FFFFFF',
@@ -616,7 +611,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -630,7 +625,6 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     fontSize: 10,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#9CA3AF',
     letterSpacing: 0.5,
@@ -642,23 +636,21 @@ const styles = StyleSheet.create({
   },
   heroMainValue: {
     fontSize: 24,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#1F2937',
   },
   heroSubValueText: {
     fontSize: 12,
-    fontFamily: 'Inter-Medium',
     color: '#6B7280',
   },
   primaryAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    shadowColor: '#8C331A',
+    shadowColor: '#0E6B2C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,
@@ -666,13 +658,12 @@ const styles = StyleSheet.create({
   },
   primaryAddBtnText: {
     fontSize: 12,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#FFFFFF',
   },
   heroDivider: {
     height: 1,
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     marginVertical: 12,
   },
   heroBottomRow: {
@@ -695,27 +686,24 @@ const styles = StyleSheet.create({
   },
   heroSubLabel: {
     fontSize: 9,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#9CA3AF',
     letterSpacing: 0.4,
   },
   heroSubValueGreen: {
     fontSize: 14,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#10B981',
   },
   heroSubValueChai: {
     fontSize: 14,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   verticalDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#F3EFEA',
+    backgroundColor: '#FFFFFF',
     marginHorizontal: 16,
   },
   scheduleCard: {
@@ -724,7 +712,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -739,13 +727,11 @@ const styles = StyleSheet.create({
   },
   customerNameText: {
     fontSize: 15,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#1F2937',
   },
   customerAddressText: {
     fontSize: 11,
-    fontFamily: 'Inter-Regular',
     color: '#6B7280',
     marginTop: 1,
   },
@@ -770,7 +756,6 @@ const styles = StyleSheet.create({
   },
   statusPillText: {
     fontSize: 9,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -783,12 +768,12 @@ const styles = StyleSheet.create({
   timeStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#F3EFEA',
+    borderColor: '#FFFFFF',
     marginBottom: 8,
   },
   timeStripItem: {
@@ -803,13 +788,11 @@ const styles = StyleSheet.create({
   },
   timeStripValue: {
     fontSize: 13,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   timeStripDays: {
     fontSize: 12,
-    fontFamily: 'Inter-Medium',
     color: '#4B5563',
   },
   partnerRow: {
@@ -819,11 +802,9 @@ const styles = StyleSheet.create({
   },
   partnerText: {
     fontSize: 12,
-    fontFamily: 'Inter-Regular',
     color: '#4B5563',
   },
   partnerTextBold: {
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
     color: '#1F2937',
   },
@@ -835,13 +816,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#F3EFEA',
+    borderColor: '#FFFFFF',
     marginBottom: 10,
   },
   itemsText: {
     flex: 1,
     fontSize: 12,
-    fontFamily: 'Inter-Medium',
     color: '#374151',
     lineHeight: 16,
   },
@@ -854,31 +834,27 @@ const styles = StyleSheet.create({
   },
   nextDeliveryLabel: {
     fontSize: 11,
-    fontFamily: 'Inter-Regular',
     color: '#6B7280',
   },
   leadTimeLabel: {
     fontSize: 10,
-    fontFamily: 'Inter-Regular',
     color: '#9CA3AF',
     marginTop: 2,
   },
   scheduleTotalLabel: {
     fontSize: 9,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#9CA3AF',
     letterSpacing: 0.4,
   },
   scheduleTotalAmount: {
     fontSize: 15,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   actionsGrid: {
     borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
+    borderTopColor: '#FFFFFF',
     paddingTop: 8,
     gap: 6,
   },
@@ -893,9 +869,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   cancelActionBtn: {
     backgroundColor: '#FEF2F2',
@@ -903,7 +879,6 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: 11,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
     color: '#374151',
   },
@@ -914,7 +889,6 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12,
-    fontFamily: 'Inter-Medium',
     color: '#6B7280',
     marginTop: 10,
   },
@@ -926,14 +900,12 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#1F2937',
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 12,
-    fontFamily: 'Inter-Regular',
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 18,
@@ -942,14 +914,13 @@ const styles = StyleSheet.create({
   emptyAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 20,
   },
   emptyAddBtnText: {
     fontSize: 12,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -979,28 +950,25 @@ const styles = StyleSheet.create({
   },
   cancelTitle: {
     fontSize: 15,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#1F2937',
   },
   cancelSub: {
     fontSize: 12,
-    fontFamily: 'Inter-Regular',
     color: '#4B5563',
     lineHeight: 16,
     marginBottom: 12,
   },
   inputLabel: {
     fontSize: 10,
-    fontFamily: 'Inter-Bold',
     fontWeight: '800',
     color: '#6B7280',
     marginBottom: 4,
   },
   dateInputWrap: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1008,7 +976,6 @@ const styles = StyleSheet.create({
   },
   modalTextInput: {
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
     color: '#1F2937',
     padding: 0,
   },
@@ -1026,7 +993,6 @@ const styles = StyleSheet.create({
   },
   modalSecondaryText: {
     fontSize: 12,
-    fontFamily: 'Inter-SemiBold',
     fontWeight: '600',
     color: '#4B5563',
   },
@@ -1038,7 +1004,6 @@ const styles = StyleSheet.create({
   },
   modalDangerText: {
     fontSize: 12,
-    fontFamily: 'Inter-Bold',
     fontWeight: '700',
     color: '#FFFFFF',
   },

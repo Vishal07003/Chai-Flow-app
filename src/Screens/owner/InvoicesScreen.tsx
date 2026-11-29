@@ -2,22 +2,19 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
-  Share,
   FlatList,
-  Alert,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import { Header } from '../../components/common';
 import { ReportsPagination } from '../../components/ReportsPagination';
 
 import { useApp, InvoiceItem } from '../../context/AppContext';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
+import { appAlert } from '../../components/common/Dialog';
 export default function InvoicesScreen({ navigation }: any) {
   const { invoices, customers, markInvoiceAsPaid, refreshBackendData } = useApp();
 
@@ -105,7 +102,7 @@ export default function InvoicesScreen({ navigation }: any) {
 
   const handleMarkPaid = (item: InvoiceItem) => {
     const dueAmt = item.pendingAmount !== undefined ? item.pendingAmount : (item.numericAmount || 0);
-    Alert.alert(
+    appAlert(
       'Confirm Payment',
       `Record full settlement of ₹${dueAmt.toLocaleString('en-IN')} for ${item.invoiceNo || 'invoice'}?`,
       [
@@ -113,8 +110,12 @@ export default function InvoicesScreen({ navigation }: any) {
         {
           text: 'Mark Paid',
           onPress: async () => {
-            await markInvoiceAsPaid(item.id);
-            setToastMessage('Payment recorded & invoice settled!');
+            try {
+              await markInvoiceAsPaid(item.id);
+              setToastMessage('Payment recorded & invoice settled!');
+            } catch (err: any) {
+              setToastMessage(err?.message || 'Payment was NOT recorded. Please try again.');
+            }
             setTimeout(() => setToastMessage(''), 2500);
           },
         },
@@ -175,7 +176,7 @@ export default function InvoicesScreen({ navigation }: any) {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             <View style={styles.invIconBox}>
-              <Ionicons name="receipt" size={17} color="#8C331A" />
+              <Icon name="receipt" size={17} color="#0E6B2C" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.invNoText}>
@@ -259,7 +260,7 @@ export default function InvoicesScreen({ navigation }: any) {
               style={styles.cardActionPaidBtn}
               onPress={() => handleMarkPaid(item)}
             >
-              <Ionicons
+              <Icon
                 name="checkmark-circle-outline"
                 size={14}
                 color="#059669"
@@ -282,7 +283,7 @@ export default function InvoicesScreen({ navigation }: any) {
 
       {toastMessage !== '' && (
         <View style={styles.toast}>
-          <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+          <Icon name="checkmark-circle" size={20} color="#FFFFFF" />
           <Text style={styles.toastText}>{toastMessage}</Text>
         </View>
       )}
@@ -319,7 +320,7 @@ export default function InvoicesScreen({ navigation }: any) {
                       style={styles.createNewBtn}
                       onPress={() => navigation.navigate('CreateInvoice')}
                     >
-                      <Ionicons name="add-circle" size={18} color="#8C331A" />
+                      <Icon name="add-circle" size={18} color="#0E6B2C" />
                       <Text style={styles.createNewBtnText}>New Order</Text>
                     </TouchableOpacity>
                   </View>
@@ -384,22 +385,22 @@ export default function InvoicesScreen({ navigation }: any) {
             return (
               <View style={styles.stickySearchWrapper}>
                 <View style={styles.searchBox}>
-                  <Ionicons
+                  <Icon
                     name="search-outline"
                     size={18}
-                    color="#8A7E75"
+                    color="#7F8084"
                     style={{ marginRight: 8 }}
                   />
                   <TextInput
                     style={styles.searchInput}
                     placeholder="Search invoice by customer, ID or amount..."
-                    placeholderTextColor="#A09489"
+                    placeholderTextColor="#949599"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                   />
                   {searchQuery !== '' && (
                     <TouchableOpacity onPress={() => setSearchQuery('')}>
-                      <Ionicons name="close-circle" size={18} color="#8A7E75" />
+                      <Icon name="close-circle" size={18} color="#7F8084" />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -431,7 +432,7 @@ export default function InvoicesScreen({ navigation }: any) {
         ListEmptyComponent={
           filteredInvoices.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="document-text-outline" size={48} color="#D1C7BD" />
+              <Icon name="document-text-outline" size={48} color="#C7C8CC" />
               <Text style={styles.emptyTitle}>No Invoices Found</Text>
               <Text style={styles.emptySub}>
                 There are no invoices matching your current filter settings.
@@ -460,7 +461,7 @@ export default function InvoicesScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   toast: {
     position: 'absolute',
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   stickySearchWrapper: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingTop: 6,
     paddingBottom: 2,
@@ -503,12 +504,12 @@ const styles = StyleSheet.create({
   },
 
   heroCard: {
-    backgroundColor: '#7A2E19',
+    backgroundColor: '#013700',
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
     elevation: 4,
-    shadowColor: '#7A2E19',
+    shadowColor: '#013700',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -521,7 +522,7 @@ const styles = StyleSheet.create({
   heroSub: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#F7D3C6',
+    color: '#DADBDF',
   },
   heroValue: {
     fontSize: 26,
@@ -538,7 +539,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   createNewBtnText: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '800',
     fontSize: 13,
     marginLeft: 4,
@@ -579,7 +580,7 @@ const styles = StyleSheet.create({
   },
   heroStatLabel: {
     fontSize: 11,
-    color: '#F7D3C6',
+    color: '#DADBDF',
     fontWeight: '600',
     marginRight: 4,
   },
@@ -604,16 +605,16 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
   },
   tabChipActive: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
+    borderColor: '#0E6B2C',
   },
   tabChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6E6259',
+    color: '#636468',
   },
   tabChipTextActive: {
     color: '#FFFFFF',
@@ -627,13 +628,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     marginBottom: 6,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#2C201A',
+    color: '#212226',
     padding: 0,
   },
 
@@ -646,14 +647,14 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#6E6259',
+    color: '#636468',
     letterSpacing: 0.8,
   },
   countBadge: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8C331A',
-    backgroundColor: '#FDEBE4',
+    color: '#0E6B2C',
+    backgroundColor: '#E8F3E5',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -667,13 +668,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
     marginTop: 10,
     marginBottom: 4,
   },
   emptySub: {
     fontSize: 12,
-    color: '#8A7E75',
+    color: '#7F8084',
     textAlign: 'center',
   },
 
@@ -686,7 +687,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 9,
     borderWidth: 1,
-    borderColor: '#EFECE9',
+    borderColor: '#EBECF0',
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -708,7 +709,7 @@ const styles = StyleSheet.create({
     width: 33,
     height: 33,
     borderRadius: 10,
-    backgroundColor: '#FDEBE4',
+    backgroundColor: '#E8F3E5',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 9,
@@ -716,17 +717,17 @@ const styles = StyleSheet.create({
   invNoText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   custNameText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#2C201A',
+    color: '#212226',
   },
   cardDateText: {
     fontSize: 10.5,
     fontWeight: '500',
-    color: '#8A7E75',
+    color: '#7F8084',
     marginTop: 1,
   },
 
@@ -745,7 +746,7 @@ const styles = StyleSheet.create({
 
   cardDivider: {
     height: 1,
-    backgroundColor: '#F5F2EF',
+    backgroundColor: '#FFFFFF',
     marginVertical: 8,
   },
 
@@ -756,23 +757,23 @@ const styles = StyleSheet.create({
   },
   dueLabel: {
     fontSize: 10,
-    color: '#8A7E75',
+    color: '#7F8084',
     fontWeight: '600',
   },
   dueVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6E6259',
+    color: '#636468',
   },
   amountLabel: {
     fontSize: 10,
-    color: '#8A7E75',
+    color: '#7F8084',
     fontWeight: '600',
   },
   amountVal: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
 
   cardActionsRow: {

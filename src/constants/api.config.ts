@@ -6,7 +6,7 @@ export const PRODUCTION_API_URL = 'https://chaiflow.pythonanywhere.com/api/v1';
 
 // Development Localhost URLs for emulators / direct dev servers
 export const DEVELOPMENT_API_URL = Platform.select({
-  android: 'http://127.0.0.1:8000/api/v1',
+  android: 'https://chaiflow.pythonanywhere.com/api/v1', // TEMP: revert to http://127.0.0.1:8000/api/v1
   ios: 'http://192.168.31.8:8000/api/v1',
   default: 'http://127.0.0.1:8000/api/v1',
 })!;

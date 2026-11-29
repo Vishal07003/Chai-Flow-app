@@ -1,13 +1,13 @@
 import React from 'react';
 import {
   TouchableOpacity,
-  Text,
   StyleSheet,
   ActivityIndicator,
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { colors, radius, fontFamilies } from '../../theme';
+import { Text } from './AppText';
+import { colors, radius } from '../../theme';
 
 interface CustomButtonProps {
   title: string;
@@ -98,19 +98,16 @@ const styles = StyleSheet.create({
   btnText: {
     color: colors.onPrimary,
     fontSize: 16,
-    fontFamily: fontFamilies.semiBold,
     fontWeight: '600',
   },
   secondaryText: {
     color: colors.primary,
     fontSize: 14,
-    fontFamily: fontFamilies.medium,
     fontWeight: '600',
   },
   outlineText: {
     color: colors.primary,
     fontSize: 15,
-    fontFamily: fontFamilies.semiBold,
     fontWeight: '600',
   },
 });

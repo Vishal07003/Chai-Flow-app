@@ -3,16 +3,14 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  Text,
   TouchableOpacity,
   Modal,
-  TextInput,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import Icon from '../../components/common/Icon';
 import Toast from 'react-native-toast-message';
 
 import {
@@ -21,11 +19,12 @@ import {
   EmptyState,
   SearchBar,
 } from '../../components/common';
-import { CategoryChip, ProductCard } from '../../components/owner';
+import CategoryChip from '../../components/owner/CategoryChip';
+import ProductCard from '../../components/product/ProductCard';
 
 import { useApp, ProductItem } from '../../context/AppContext';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
+import { appAlert } from '../../components/common/Dialog';
 export const PRODUCT_CATEGORIES = [
   'All',
   'Snacks',
@@ -149,7 +148,7 @@ export default function ProductsScreen({ navigation, route }: any) {
     const newStatus = product.is_available === false ? true : false;
     const actionLabel = newStatus ? 'Reactivate' : 'Deactivate';
 
-    Alert.alert(
+    appAlert(
       `${actionLabel} Product?`,
       newStatus
         ? `Make "${product.name}" available again for new orders and billing?`
@@ -293,7 +292,7 @@ export default function ProductsScreen({ navigation, route }: any) {
       >
         {isLoading ? (
           <View style={styles.loaderBox}>
-            <ActivityIndicator size="small" color="#8C331A" />
+            <ActivityIndicator size="small" color="#0E6B2C" />
             <Text style={styles.loadingText}>Loading products...</Text>
           </View>
         ) : filteredProducts.length === 0 ? (
@@ -343,10 +342,10 @@ export default function ProductsScreen({ navigation, route }: any) {
                   ]}
                   onPress={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 >
-                  <Ionicons
+                  <Icon
                     name="chevron-back"
                     size={16}
-                    color={currentPage <= 1 ? '#D1D5DB' : '#8C331A'}
+                    color={currentPage <= 1 ? '#D1D5DB' : '#0E6B2C'}
                   />
                   <Text
                     style={[
@@ -381,10 +380,10 @@ export default function ProductsScreen({ navigation, route }: any) {
                   >
                     Next
                   </Text>
-                  <Ionicons
+                  <Icon
                     name="chevron-forward"
                     size={16}
-                    color={currentPage >= totalPages ? '#D1D5DB' : '#8C331A'}
+                    color={currentPage >= totalPages ? '#D1D5DB' : '#0E6B2C'}
                   />
                 </TouchableOpacity>
               </View>
@@ -404,7 +403,7 @@ export default function ProductsScreen({ navigation, route }: any) {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.modalIconBox}>
-                <Ionicons name="pricetag" size={20} color="#8C331A" />
+                <Icon name="pricetag" size={20} color="#0E6B2C" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Quick Price Edit</Text>
@@ -468,7 +467,7 @@ export default function ProductsScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -476,12 +475,12 @@ const styles = StyleSheet.create({
     paddingBottom: 90,
   },
   stickySearchContainer: {
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingTop: 6,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#EFECE8',
+    borderBottomColor: '#EAEBEF',
     zIndex: 10,
   },
   categoriesRow: {
@@ -497,7 +496,7 @@ const styles = StyleSheet.create({
   },
   statusSegment: {
     flexDirection: 'row',
-    backgroundColor: '#EFEAE4',
+    backgroundColor: '#E4E5E9',
     borderRadius: 8,
     padding: 2,
   },
@@ -517,10 +516,10 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   segmentTextActive: {
-    color: '#8C331A',
+    color: '#0E6B2C',
     fontWeight: '700',
   },
   pageSizeRow: {
@@ -530,7 +529,7 @@ const styles = StyleSheet.create({
   },
   pageSizeLabel: {
     fontSize: 11,
-    color: '#8E8278',
+    color: '#6E6F73',
     fontWeight: '600',
     marginRight: 2,
   },
@@ -538,15 +537,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#EFEAE4',
+    backgroundColor: '#E4E5E9',
   },
   pageSizeBtnActive: {
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   pageSizeBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   pageSizeBtnTextActive: {
     color: '#FFFFFF',
@@ -559,7 +558,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 8,
     fontSize: 13,
-    color: '#8E8278',
+    color: '#6E6F73',
     fontWeight: '500',
   },
   resultsInfoRow: {
@@ -568,7 +567,7 @@ const styles = StyleSheet.create({
   resultsInfoText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8E8278',
+    color: '#6E6F73',
   },
   paginationControls: {
     flexDirection: 'row',
@@ -577,7 +576,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
+    borderTopColor: '#E4E5E9',
   },
   pageNavBtn: {
     flexDirection: 'row',
@@ -588,7 +587,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   pageNavBtnDisabled: {
     opacity: 0.5,
@@ -597,7 +596,7 @@ const styles = StyleSheet.create({
   pageNavText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C331A',
+    color: '#0E6B2C',
   },
   pageNavTextDisabled: {
     color: '#9CA3AF',
@@ -605,7 +604,7 @@ const styles = StyleSheet.create({
   pageIndicatorText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   modalOverlay: {
     flex: 1,
@@ -621,7 +620,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
@@ -638,20 +637,20 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#2A2421',
+    color: '#232428',
   },
   modalSubtitle: {
     fontSize: 12,
-    color: '#8E8278',
+    color: '#6E6F73',
     marginTop: 2,
     fontWeight: '500',
   },
@@ -661,22 +660,22 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#4B3F38',
+    color: '#404145',
     marginBottom: 6,
   },
   priceInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
     borderRadius: 10,
     paddingHorizontal: 12,
   },
   currencyPrefix: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#8C331A',
+    color: '#0E6B2C',
     marginRight: 6,
   },
   priceInput: {
@@ -684,7 +683,7 @@ const styles = StyleSheet.create({
     height: 44,
     fontSize: 16,
     fontWeight: '700',
-    color: '#2A2421',
+    color: '#232428',
   },
   modalActions: {
     flexDirection: 'row',
@@ -697,14 +696,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#E4E5E9',
   },
   modalCancelText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6B5E55',
+    color: '#5F6064',
   },
   modalSaveBtn: {
     flex: 1,
@@ -712,7 +711,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,
-    backgroundColor: '#8C331A',
+    backgroundColor: '#0E6B2C',
   },
   modalSaveText: {
     fontSize: 13,

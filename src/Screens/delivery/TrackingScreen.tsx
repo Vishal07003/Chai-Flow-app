@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
-  Text,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
@@ -10,14 +9,18 @@ import {
   Linking,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import deliveryService, { BackendDelivery } from '../../services/delivery.service';
+import Icon from '../../components/common/Icon';
+import deliveryService, {
+  BackendDelivery,
+} from '../../services/delivery.service';
 import locationTrackingService from '../../services/location.service';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export default function TrackingScreen() {
-  const [activeDeliveries, setActiveDeliveries] = useState<BackendDelivery[]>([]);
+  const [activeDeliveries, setActiveDeliveries] = useState<BackendDelivery[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isTrackingActive, setIsTrackingActive] = useState(false);
@@ -28,16 +31,17 @@ export default function TrackingScreen() {
       const data = await deliveryService.getDeliveries();
       const list: BackendDelivery[] = Array.isArray(data)
         ? data
-        : (data && 'results' in data)
+        : data && 'results' in data
         ? (data as any).results
         : [];
       // Filter runs that are in progress or accepted
       const inProgress = list.filter((d: BackendDelivery) =>
-        ['accepted', 'picked_up', 'on_the_way'].includes(d.status)
+        ['accepted', 'picked_up', 'on_the_way'].includes(d.status),
       );
       setActiveDeliveries(inProgress);
 
-      const activeTrackedId = locationTrackingService.getActiveTrackingDeliveryId();
+      const activeTrackedId =
+        locationTrackingService.getActiveTrackingDeliveryId();
       const status = await locationTrackingService.getTrackingStatus();
       setIsTrackingActive(!!activeTrackedId || status.isActive);
     } catch (err) {
@@ -59,26 +63,32 @@ export default function TrackingScreen() {
 
   const handleOpenNavigation = (address: string) => {
     const query = encodeURIComponent(address || 'Client Address');
-    const url = Platform.select({
-      ios: `maps:0,0?q=${query}`,
-      android: `geo:0,0?q=${query}`,
-    }) || `https://www.google.com/maps/search/?api=1&query=${query}`;
+    const url =
+      Platform.select({
+        ios: `maps:0,0?q=${query}`,
+        android: `geo:0,0?q=${query}`,
+      }) || `https://www.google.com/maps/search/?api=1&query=${query}`;
 
     Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+      Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${query}`,
+      );
     });
   };
 
   const renderActiveDelivery = ({ item }: { item: BackendDelivery }) => {
     const company = item.order_details?.company_name || 'Walk-in Delivery';
-    const address = item.order_details?.delivery_address || 'Address not provided';
+    const address =
+      item.order_details?.delivery_address || 'Address not provided';
     const isOnTheWay = item.status === 'on_the_way';
 
     return (
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.orderTitle}>Order #{item.order_details?.id || item.order}</Text>
+            <Text style={styles.orderTitle}>
+              Order #{item.order_details?.id || item.order}
+            </Text>
             <Text style={styles.companyTitle}>{company}</Text>
           </View>
           <View
@@ -87,7 +97,7 @@ export default function TrackingScreen() {
               isOnTheWay ? styles.onTheWayTag : styles.activeTag,
             ]}
           >
-            <Ionicons
+            <Icon
               name={isOnTheWay ? 'navigate' : 'time'}
               size={12}
               color={isOnTheWay ? '#059669' : '#D97706'}
@@ -104,21 +114,24 @@ export default function TrackingScreen() {
         </View>
 
         <View style={styles.addressBox}>
-          <Ionicons name="location" size={18} color="#059669" />
+          <Icon name="location" size={18} color="#059669" />
           <Text style={styles.addressText}>{address}</Text>
         </View>
 
         {item.current_lat && item.current_lng ? (
           <View style={styles.gpsRow}>
-            <Ionicons name="radio" size={14} color="#059669" />
+            <Icon name="radio" size={14} color="#059669" />
             <Text style={styles.gpsText}>
-              Last GPS: {item.current_lat.toFixed(4)}, {item.current_lng.toFixed(4)}
+              Last GPS: {item.current_lat.toFixed(4)},{' '}
+              {item.current_lng.toFixed(4)}
             </Text>
           </View>
         ) : (
           <View style={styles.gpsRow}>
-            <Ionicons name="radio-outline" size={14} color="#9CA3AF" />
-            <Text style={styles.noGpsText}>Awaiting first GPS coordinate ping</Text>
+            <Icon name="radio-outline" size={14} color="#9CA3AF" />
+            <Text style={styles.noGpsText}>
+              Awaiting first GPS coordinate ping
+            </Text>
           </View>
         )}
 
@@ -127,7 +140,7 @@ export default function TrackingScreen() {
             style={styles.navBtn}
             onPress={() => handleOpenNavigation(address)}
           >
-            <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+            <Icon name="map-outline" size={16} color="#FFFFFF" />
             <Text style={styles.navBtnText}>Open Turn-by-Turn GPS</Text>
           </TouchableOpacity>
         </View>
@@ -141,11 +154,28 @@ export default function TrackingScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Active Delivery Tracking</Text>
-          <Text style={styles.headerSub}>Live GPS updates and destination routes</Text>
+          <Text style={styles.headerSub}>
+            Live GPS updates and destination routes
+          </Text>
         </View>
-        <View style={[styles.trackingPill, isTrackingActive ? styles.trackingOn : styles.trackingOff]}>
-          <View style={[styles.pulseDot, isTrackingActive ? styles.pulseOn : styles.pulseOff]} />
-          <Text style={[styles.trackingPillText, isTrackingActive ? styles.textOn : styles.textOff]}>
+        <View
+          style={[
+            styles.trackingPill,
+            isTrackingActive ? styles.trackingOn : styles.trackingOff,
+          ]}
+        >
+          <View
+            style={[
+              styles.pulseDot,
+              isTrackingActive ? styles.pulseOn : styles.pulseOff,
+            ]}
+          />
+          <Text
+            style={[
+              styles.trackingPillText,
+              isTrackingActive ? styles.textOn : styles.textOff,
+            ]}
+          >
             {isTrackingActive ? 'GPS ACTIVE' : 'GPS STANDBY'}
           </Text>
         </View>
@@ -153,9 +183,10 @@ export default function TrackingScreen() {
 
       {/* Info Notice */}
       <View style={styles.noticeBar}>
-        <Ionicons name="shield-checkmark-outline" size={18} color="#065F46" />
+        <Icon name="shield-checkmark-outline" size={18} color="#065F46" />
         <Text style={styles.noticeText}>
-          GPS location transmits exclusively during "On The Way" deliveries and immediately terminates upon completion.
+          GPS location transmits exclusively during "On The Way" deliveries and
+          immediately terminates upon completion.
         </Text>
       </View>
 
@@ -166,10 +197,11 @@ export default function TrackingScreen() {
         </View>
       ) : activeDeliveries.length === 0 ? (
         <View style={styles.centerContainer}>
-          <Ionicons name="navigate-circle-outline" size={60} color="#D1D5DB" />
+          <Icon name="navigate-circle-outline" size={60} color="#D1D5DB" />
           <Text style={styles.emptyTitle}>No In-Transit Runs</Text>
           <Text style={styles.emptySub}>
-            When an assigned delivery enters "On The Way", active route guidance and live tracking appear here.
+            When an assigned delivery enters "On The Way", active route guidance
+            and live tracking appear here.
           </Text>
         </View>
       ) : (
@@ -194,7 +226,7 @@ export default function TrackingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
@@ -203,7 +235,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EFEAE4',
+    borderBottomColor: '#E4E5E9',
   },
   headerTitle: {
     fontSize: 18,
