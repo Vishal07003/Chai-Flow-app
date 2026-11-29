@@ -23,6 +23,7 @@ import { CollectPaymentModal, type CollectPaymentFormData } from '../../componen
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { BillingCycleDayModal } from '../../components/common';
 import AppToast from '../../utils/toast';
+import { formatTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 export default function CustomerDetailScreen({ route, navigation }: any) {
@@ -652,10 +653,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
                   month: 'short',
                   year: 'numeric',
                 });
-                const orderTime = new Date(order.created_at).toLocaleTimeString('en-IN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                });
+                const orderTime = formatTime(order.created_at);
 
                 const itemsSummary = (order.items || [])
                   .map(it => `${it.quantity}x ${it.product_details?.name || (it as any).product_name || 'Item'}`)
@@ -685,7 +683,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
                           </View>
                         </View>
                         <Text style={styles.orderCardDate}>
-                          {orderDate} • {order.scheduled_delivery_time ? order.scheduled_delivery_time.substring(0, 5) : orderTime}
+                          {orderDate} • {order.scheduled_delivery_time ? formatTime(order.scheduled_delivery_time) : orderTime}
                         </Text>
                       </View>
                       <View style={styles.orderStatusBadge}>
@@ -762,7 +760,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
                       .join(', ')
                   : 'Everyday';
 
-                const timeStr = sched.delivery_time ? sched.delivery_time.substring(0, 5) : '09:00';
+                const timeStr = sched.delivery_time ? formatTime(sched.delivery_time) : '09:00 AM';
                 const itemsList = (sched.items || []).map(i => `${i.quantity}x ${i.product_name}`).join(', ');
 
                 return (

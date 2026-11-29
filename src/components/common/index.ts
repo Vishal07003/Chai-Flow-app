@@ -18,4 +18,12 @@ export { default as AppDatePicker, type AppDatePickerProps } from './AppDatePick
 export { default as AppTimePicker, type AppTimePickerProps, format24To12 } from './AppTimePicker';
 export { default as BillingCycleDayModal, type BillingCycleDayModalProps } from './BillingCycleDayModal';
 export { default as PaginationControl, type PaginationControlProps } from './PaginationControl';
+export {
+  default as DeliverySlotEditor,
+  calculateSlotSubtotal,
+  calculateConsolidatedSummary,
+  type DeliverySlot,
+  type SlotProductItem,
+  type ConsolidatedSummary,
+} from './DeliverySlotEditor';
 

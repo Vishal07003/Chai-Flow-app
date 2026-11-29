@@ -18,6 +18,7 @@ import { TimePickerModal } from '../../components/common';
 import { useApp } from '../../context/AppContext';
 import { AppToast } from '../../utils/toast';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { formatTime } from '../../utils/helpers';
 import orderService, { GlobalRecurringNotificationSetting } from '../../services/order.service';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
@@ -113,12 +114,7 @@ export default function SettingsScreen() {
 
   const formatDisplayTime = (timeStr: string) => {
     if (!timeStr) return '--:--';
-    const [hStr, mStr] = timeStr.split(':');
-    let h = parseInt(hStr || '0', 10);
-    const m = mStr || '00';
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12 === 0 ? 12 : h % 12;
-    return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+    return formatTime(timeStr);
   };
 
   /* Modal States */

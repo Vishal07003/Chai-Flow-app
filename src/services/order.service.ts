@@ -234,6 +234,31 @@ export const orderService = {
   },
 
   /**
+   * Edit upcoming order details and items (by Owner or assigned Delivery Partner)
+   */
+  async editOrder(
+    orderId: number | string,
+    data: {
+      items?: Array<{ product_id: number; quantity: number }>;
+      delivery_address?: string;
+      notes?: string;
+      scheduled_delivery_time?: string | null;
+    },
+  ): Promise<BackendOrder> {
+    return apiClient.patch<BackendOrder>(`/orders/${orderId}/`, data);
+  },
+
+  /**
+   * Cancel an upcoming order with mandatory cancellation reason
+   */
+  async cancelOrder(
+    orderId: number | string,
+    reason: string,
+  ): Promise<{ success: boolean; message: string; order: BackendOrder }> {
+    return apiClient.post(`/orders/${orderId}/cancel-order/`, { reason });
+  },
+
+  /**
    * Owner invoice preview showing ordered vs. delivered discrepancies and resolved rates
    */
   async getInvoicePreview(orderId: number | string): Promise<OrderInvoicePreview> {
@@ -370,6 +395,31 @@ export const orderService = {
     return apiClient.post(`/orders/schedules/${id}/cancel-date/`, { date: dateStr, reason });
   },
 
+  async pauseDailySchedule(id: number | string, pause?: boolean): Promise<{
+    success: boolean;
+    is_active: boolean;
+    message: string;
+    schedule: DailyDeliverySchedule;
+  }> {
+    return apiClient.post(`/orders/schedules/${id}/pause-schedule/`, { pause });
+  },
+
+  async updateDailyScheduleSlots(
+    id: number | string,
+    slots: Array<{
+      delivery_time: string;
+      product_id: number;
+      quantity: number;
+      unit_price?: number | string;
+    }>
+  ): Promise<{
+    success: boolean;
+    message: string;
+    schedule: DailyDeliverySchedule;
+  }> {
+    return apiClient.post(`/orders/schedules/${id}/update-slots/`, { slots });
+  },
+
   async triggerScheduleRunNow(id: number | string, dateStr?: string): Promise<{
     success?: boolean;
     already_generated?: boolean;
@@ -382,6 +432,16 @@ export const orderService = {
 
 export interface DailyDeliveryScheduleItem {
   id: number;
+  product: number;
+  product_name: string;
+  product_price: string;
+  quantity: number;
+  unit_price: string;
+}
+
+export interface DailyDeliveryScheduleSlot {
+  id: number;
+  delivery_time: string;
   product: number;
   product_name: string;
   product_price: string;
@@ -415,6 +475,7 @@ export interface DailyDeliverySchedule {
   created_at: string;
   updated_at: string;
   items: DailyDeliveryScheduleItem[];
+  slots?: DailyDeliveryScheduleSlot[];
   cancellation_exceptions: ScheduleCancellationException[];
   next_scheduled_delivery?: string | null;
 }
@@ -422,7 +483,7 @@ export interface DailyDeliverySchedule {
 export interface CreateDailySchedulePayload {
   customer_id: number;
   delivery_partner_id: number;
-  delivery_time: string;
+  delivery_time?: string;
   notification_lead_time_minutes?: number;
   weekdays: string;
   delivery_address?: string;
@@ -430,7 +491,13 @@ export interface CreateDailySchedulePayload {
   end_date?: string | null;
   is_active?: boolean;
   notes?: string;
-  items: Array<{
+  items?: Array<{
+    product_id: number;
+    quantity: number;
+    unit_price?: number | string;
+  }>;
+  slots?: Array<{
+    delivery_time: string;
     product_id: number;
     quantity: number;
     unit_price?: number | string;

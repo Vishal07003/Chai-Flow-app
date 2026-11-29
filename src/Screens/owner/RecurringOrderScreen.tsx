@@ -21,6 +21,7 @@ import orderService, { BackendRecurringOrder } from '../../services/order.servic
 import billingService, { BillingCustomer } from '../../services/billing.service';
 import productService, { BackendProduct } from '../../services/product.service';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
+import { formatTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 const WEEKDAYS = [
@@ -430,12 +431,7 @@ export default function RecurringOrderScreen({ route, navigation }: any) {
 
   const formatDisplayTime = (timeStr: string) => {
     if (!timeStr) return '--:--';
-    const [hStr, mStr] = timeStr.split(':');
-    let h = parseInt(hStr || '0', 10);
-    const m = mStr || '00';
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12 === 0 ? 12 : h % 12;
-    return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+    return formatTime(timeStr);
   };
 
   const selectedCustObj = customers.find(c => c.id === selectedCustomerId) || initialCustomer;

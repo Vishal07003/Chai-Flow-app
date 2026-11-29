@@ -33,7 +33,8 @@ export default function ProfileDrawer(props?: DrawerContentComponentProps) {
   const navigation = useNavigation<any>();
 
   const isDelivery = userRole === 'DELIVERY_PARTNER';
-  const accentColor = isDelivery ? '#059669' : '#8C331A';
+  // Use Chai Flow brown theme (#8C331A) for profile and navigation styling; reserve green only for active status indicators
+  const accentColor = '#8C331A';
 
   const lastTapTime = useRef<number>(0);
   const handleDebouncedAction = (action: () => void) => {
@@ -90,6 +91,15 @@ export default function ProfileDrawer(props?: DrawerContentComponentProps) {
       safeCloseDrawer();
       try {
         navigation.navigate('Reports');
+      } catch (e) {}
+    });
+  };
+
+  const handleNavigateToProducts = () => {
+    handleDebouncedAction(() => {
+      safeCloseDrawer();
+      try {
+        navigation.navigate('Products');
       } catch (e) {}
     });
   };
@@ -227,19 +237,35 @@ export default function ProfileDrawer(props?: DrawerContentComponentProps) {
 
         {/* Owner-Specific Options */}
         {!isDelivery && (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.menuItem}
-            onPress={handleNavigateToReports}
-          >
-            <Ionicons
-              name="document-text-outline"
-              size={20}
-              color={accentColor}
-              style={styles.menuIcon}
-            />
-            <Text style={styles.menuText}>Reports & Invoices</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.menuItem}
+              onPress={handleNavigateToProducts}
+            >
+              <Ionicons
+                name="cube-outline"
+                size={20}
+                color={accentColor}
+                style={styles.menuIcon}
+              />
+              <Text style={styles.menuText}>Product Catalog</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.menuItem}
+              onPress={handleNavigateToReports}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color={accentColor}
+                style={styles.menuIcon}
+              />
+              <Text style={styles.menuText}>Reports & Invoices</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         {/* Delivery Partner Specific Options */}

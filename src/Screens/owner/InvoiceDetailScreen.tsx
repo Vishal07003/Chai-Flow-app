@@ -22,6 +22,7 @@ import billingService, {
 import { BillReviewModal } from '../../components/billing/BillReviewModal';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 import AppToast from '../../utils/toast';
+import { formatDateTime } from '../../utils/helpers';
 
 export default function InvoiceDetailScreen({ route, navigation }: any) {
   const { invoice } = route.params || {};
@@ -667,7 +668,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                           {isReversed ? '-' : '+'} ₹{parseFloat(alloc.allocated_amount || '0').toLocaleString('en-IN')}
                         </Text>
                         <Text style={styles.paymentHistoryDate}>
-                          {alloc.allocated_at ? new Date(alloc.allocated_at).toLocaleString() : 'Date N/A'}
+                          {alloc.allocated_at ? formatDateTime(alloc.allocated_at) : 'Date N/A'}
                         </Text>
                       </View>
                     </View>
@@ -734,7 +735,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                           {isReversed ? '-' : '+'} ₹{parseFloat(p.amount || '0').toLocaleString('en-IN')}
                         </Text>
                         <Text style={styles.paymentHistoryDate}>
-                          {p.received_at ? new Date(p.received_at).toLocaleString() : 'Date N/A'}
+                          {p.received_at ? formatDateTime(p.received_at) : 'Date N/A'}
                         </Text>
                       </View>
                     </View>
@@ -805,7 +806,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
                   <View style={styles.auditLogTop}>
                     <Text style={styles.auditLogUser}>{log.edited_by_name || 'Owner'}</Text>
                     <Text style={styles.auditLogTime}>
-                      {log.created_at ? new Date(log.created_at).toLocaleString() : 'Recently'}
+                      {log.created_at ? formatDateTime(log.created_at) : 'Recently'}
                     </Text>
                   </View>
 
@@ -867,7 +868,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
         amount={selectedPaymentForReverse?.amount || 0}
         paymentDate={
           selectedPaymentForReverse?.received_at
-            ? new Date(selectedPaymentForReverse.received_at).toLocaleString()
+            ? formatDateTime(selectedPaymentForReverse.received_at)
             : 'Date N/A'
         }
         allocations={selectedPaymentForReverse?.allocations || []}

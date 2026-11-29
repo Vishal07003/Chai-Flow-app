@@ -35,6 +35,7 @@ import {
   ProfitLossReportData,
 } from '../../services/reports.service';
 import pdfService from '../../services/pdf.service';
+import { formatDateTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 const REPORT_TABS: Array<{ id: ReportType; label: string; icon: string }> = [
@@ -472,7 +473,7 @@ export default function ReportsScreen({ navigation }: any) {
             <View style={styles.itemCardLeft}>
               <Text style={styles.itemTitle}>{item.customer_name}</Text>
               <Text style={styles.itemSub}>{item.invoice_number} • {item.source}</Text>
-              <Text style={styles.itemDate}>{item.created_at}</Text>
+              <Text style={styles.itemDate}>{formatDateTime(item.created_at)}</Text>
             </View>
             <View style={styles.itemCardRight}>
               <Text style={styles.itemAmount}>₹{Number(item.grand_total).toLocaleString()}</Text>
@@ -532,7 +533,7 @@ export default function ReportsScreen({ navigation }: any) {
             <View style={styles.itemCardLeft}>
               <Text style={styles.itemTitle}>{p.customer_name}</Text>
               <Text style={styles.itemSub}>{p.method} • Ref: {p.reference_number || 'N/A'}</Text>
-              <Text style={styles.itemDate}>{p.received_at}</Text>
+              <Text style={styles.itemDate}>{formatDateTime(p.received_at)}</Text>
               {p.is_advance && (
                 <Text style={{ fontSize: 11, color: '#2563EB', fontWeight: '700', marginTop: 2 }}>
                   Advance Balance: ₹{p.unallocated_advance}

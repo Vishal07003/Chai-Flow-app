@@ -14,6 +14,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Header, EmptyState } from '../../components/common';
 import orderService, { BackendOrder } from '../../services/order.service';
 import { useApp } from '../../context/AppContext';
+import { formatTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 type StatusFilter = 'ALL' | 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'DELIVERED';
@@ -200,7 +201,7 @@ export default function OrdersScreen({ navigation }: any) {
       const today = new Date();
       const isToday = d.toDateString() === today.toDateString();
 
-      const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const timeStr = formatTime(d);
       if (isToday) {
         return `Today, ${timeStr}`;
       }
@@ -236,14 +237,14 @@ export default function OrdersScreen({ navigation }: any) {
               {(item.scheduled_delivery_date || item.scheduled_delivery_time) && (
                 <View style={{ backgroundColor: '#F3E8E2', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
                   <Text style={{ fontSize: 10, fontFamily: 'Inter-Bold', color: colors.primary, fontWeight: '700' }}>
-                    DAILY {item.scheduled_delivery_time ? item.scheduled_delivery_time.slice(0, 5) : ''}
+                    DAILY {item.scheduled_delivery_time ? formatTime(item.scheduled_delivery_time) : ''}
                   </Text>
                 </View>
               )}
             </View>
             <Text style={styles.dateTimeText}>
               {item.scheduled_delivery_date
-                ? `Delivery: ${item.scheduled_delivery_date} ${item.scheduled_delivery_time ? item.scheduled_delivery_time.slice(0, 5) : ''}`
+                ? `Delivery: ${item.scheduled_delivery_date} ${item.scheduled_delivery_time ? formatTime(item.scheduled_delivery_time) : ''}`
                 : formatDateTime(item.created_at)}
             </Text>
           </View>

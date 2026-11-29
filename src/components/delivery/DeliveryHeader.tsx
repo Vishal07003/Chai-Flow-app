@@ -58,11 +58,9 @@ export default function DeliveryHeader({
         )}
 
         <View style={styles.titleBox}>
-          <View style={styles.titleBox}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {iconName && (
-              <View style={styles.titleBox}>
-                <Ionicons name={iconName} size={16} color="#059669" />
-              </View>
+              <Ionicons name={iconName} size={16} color="#8C331A" style={{ marginRight: 6 }} />
             )}
             <Text style={styles.titleText}>{title}</Text>
           </View>

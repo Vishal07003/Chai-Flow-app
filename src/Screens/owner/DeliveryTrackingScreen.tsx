@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import deliveryService, { BackendDelivery } from '../../services/delivery.service';
+import { formatTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 interface OwnerDeliveryTrackingProps {
@@ -180,7 +181,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
                     {trackingData.current_lat.toFixed(6)}, {trackingData.current_lng.toFixed(6)}
                   </Text>
                   <Text style={styles.timestampValue}>
-                    Last pinged: {new Date(trackingData.updated_at).toLocaleTimeString('en-IN')}
+                    Last pinged: {formatTime(trackingData.updated_at)}
                   </Text>
                 </View>
 
@@ -222,11 +223,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
                         {log.latitude.toFixed(5)}, {log.longitude.toFixed(5)}
                       </Text>
                       <Text style={styles.logTime}>
-                        {new Date(log.recorded_at).toLocaleTimeString('en-IN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit',
-                        })}
+                        {formatTime(log.recorded_at)}
                         {log.speed ? ` • ${log.speed.toFixed(1)} km/h` : ''}
                       </Text>
                     </View>
@@ -261,10 +258,7 @@ export default function OwnerDeliveryTrackingScreen({ route, navigation }: Owner
                       </Text>
                       <Text style={styles.timelineMeta}>
                         Changed by {hist.changed_by_name || 'System'} at{' '}
-                        {new Date(hist.created_at).toLocaleTimeString('en-IN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                        {formatTime(hist.created_at)}
                       </Text>
                       {hist.notes ? (
                         <Text style={styles.timelineNotes}>Note: {hist.notes}</Text>

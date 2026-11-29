@@ -172,8 +172,8 @@ export default function ProfileScreen({ navigation: _navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#059669']}
-              tintColor="#059669"
+              colors={['#8C331A']}
+              tintColor="#8C331A"
             />
           }
         >
@@ -196,7 +196,7 @@ export default function ProfileScreen({ navigation: _navigation }: any) {
                 </View>
               ) : (
                 <View style={styles.uploadPlaceholderBox}>
-                  <Ionicons name="cloud-upload-outline" size={24} color="#D1FAE5" />
+                  <Ionicons name="cloud-upload-outline" size={24} color="#8C331A" />
                   <Text style={styles.uploadPlaceholderText}>
                     Photo
                   </Text>
@@ -227,7 +227,7 @@ export default function ProfileScreen({ navigation: _navigation }: any) {
                 <Ionicons
                   name="create-outline"
                   size={16}
-                  color="#059669"
+                  color="#8C331A"
                   style={{ marginRight: 4 }}
                 />
                 <Text style={styles.editText}>Edit Profile</Text>

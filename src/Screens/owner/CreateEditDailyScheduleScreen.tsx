@@ -8,15 +8,15 @@ import {
   Modal,
   FlatList,
   ActivityIndicator,
-  Platform,
-  Alert,
   KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { Header, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker } from '../../components/common';
+import { Header, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker, format24To12, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
 import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
+import { AddProductsPopup } from '../../components/product';
 import { useApp } from '../../context/AppContext';
 import billingService, { BillingCustomer } from '../../services/billing.service';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
@@ -43,6 +43,11 @@ const WEEKDAYS = [
   { day: 6, label: 'Sun' },
 ];
 
+export interface DeliverySlotItem {
+  id: string; // unique local ID e.g. 'slot_1'
+  deliveryTime: string; // 'HH:MM' (24-hour format)
+}
+
 export default function CreateEditDailyScheduleScreen({
   navigation,
   route,
@@ -51,64 +56,79 @@ export default function CreateEditDailyScheduleScreen({
   const initialCustomer = route?.params?.customer;
   const initialCustomerId = route?.params?.customerId || initialCustomer?.id;
 
-  const { products: appProducts, refreshBackendData } = useApp();
+  const { refreshBackendData } = useApp();
 
-  // State
+  // Loading state
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
 
-  // Customer Selection State (Searchable dropdown like QuickBilling)
-  const [selectedCustomer, setSelectedCustomer] = useState<BillingCustomer | null>(null);
-  const [showCustomerModal, setShowCustomerModal] = useState<boolean>(false);
-  const [customerSearch, setCustomerSearch] = useState<string>('');
-  const [customersList, setCustomersList] = useState<BillingCustomer[]>([]);
-  const [loadingCustomers, setLoadingCustomers] = useState<boolean>(false);
-  const [showAddCustomerModal, setShowAddCustomerModal] = useState<boolean>(false);
+  // Backend Products
+  const [catalogProducts, setCatalogProducts] = useState<BackendProduct[]>([]);
 
-  // Delivery Partner (Searchable dropdown)
+  // Section 1: Customer
+  const [customersList, setCustomersList] = useState<BillingCustomer[]>([]);
+  const [customerSearchQuery, setCustomerSearchQuery] = useState<string>('');
+  const [selectedCustomer, setSelectedCustomer] = useState<BillingCustomer | null>(null);
+  const [isCustomerModalVisible, setIsCustomerModalVisible] = useState<boolean>(false);
+  const [loadingCustomers, setLoadingCustomers] = useState<boolean>(false);
+  const [isAddCustomerModalVisible, setIsAddCustomerModalVisible] = useState<boolean>(false);
+
+  // Section 2: Delivery Partner
+  const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
   const [selectedPartnerId, setSelectedPartnerId] = useState<number | null>(null);
 
-  // Delivery Timing
-  const [deliveryTime, setDeliveryTime] = useState<string>('10:00');
-  const [leadTimeMinutes, setLeadTimeMinutes] = useState<string>('30');
+  // Section 3: Delivery Timing & Schedule
+  const [useMultiSlot, setUseMultiSlot] = useState<boolean>(false);
+  const [deliveryTime, setDeliveryTime] = useState<string>('10:00'); // for single slot
+  const [deliverySlots, setDeliverySlots] = useState<DeliverySlotItem[]>([
+    { id: 'slot_1', deliveryTime: '10:00' },
+  ]);
+  const [multiSlots, setMultiSlots] = useState<DeliverySlot[]>([
+    { id: 'slot_1', deliveryTime: '10:00', items: [] },
+  ]);
+  const [discountRupees, setDiscountRupees] = useState<string>('0');
   const [selectedDays, setSelectedDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
-  const [startDate, setStartDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
   const [endDate, setEndDate] = useState<string>('');
+  const [leadTimeMinutes, setLeadTimeMinutes] = useState<string>('30');
 
-  // Products and Pricing Cart
-  const [catalogProducts, setCatalogProducts] = useState<BackendProduct[]>([]);
-  // Map of productId (string) -> quantity (string) for direct editable quantity inputs (no +/- buttons)
-  const [cartQuantities, setCartQuantities] = useState<{ [productId: string]: string }>({});
-  // Map of productId (string) -> custom unit rate (string)
+  // Section 4: Products & Commercial Pricing
+  const [configuredProductIds, setConfiguredProductIds] = useState<string[]>([]);
   const [customUnitPrices, setCustomUnitPrices] = useState<{ [productId: string]: string }>({});
-  // Ordered product ids
-  const [addedOrder, setAddedOrder] = useState<string[]>([]);
-  // Search and select product modal (middle popup with multi-select)
-  const [showProductModal, setShowProductModal] = useState<boolean>(false);
-  const [productSearch, setProductSearch] = useState<string>('');
-  const [modalSelectedProductIds, setModalSelectedProductIds] = useState<string[]>([]);
-  const [discount, setDiscount] = useState<string>('');
+  const [showAddProductsPopup, setShowAddProductsPopup] = useState<boolean>(false);
 
-  // Schedule Settings
+  // Section 5: Delivery Slot Breakdown
+  const [slotProductQuantities, setSlotProductQuantities] = useState<{
+    [slotId: string]: { [productId: string]: string };
+  }>({});
+
+  // Single-slot fallback quantity map: productId -> quantity string
+  const [singleSlotQuantities, setSingleSlotQuantities] = useState<{ [productId: string]: string }>({});
+
+  // Section 6 & Settings: Discounts & Settings
+  const [discountPercent, setDiscountPercent] = useState<string>('0');
+  const [isActive, setIsActive] = useState<boolean>(true);
   const [deliveryAddress, setDeliveryAddress] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
-  const [isActive, setIsActive] = useState<boolean>(true);
 
-  // Load Initial Data (Products & Customers)
+  // Initial Data Load
   useEffect(() => {
     let isMounted = true;
     setLoadingInitial(true);
 
     Promise.all([
       productService.getProducts().catch(() => []),
-      billingService.getCustomers('').catch(() => []),
+      billingService.getCustomers().catch(() => []),
+      deliveryService.getDeliveryPartners().catch(() => []),
     ])
-      .then(([prods, custs]) => {
+      .then(([prods, custs, parts]) => {
         if (!isMounted) return;
         setCatalogProducts(prods || []);
         setCustomersList(custs || []);
+        setPartners(parts || []);
 
-        // Prepopulate if editing existing schedule
         if (existingSchedule) {
           const matchedCust = (custs || []).find(
             c => c.id === existingSchedule.customer_profile
@@ -125,11 +145,17 @@ export default function CreateEditDailyScheduleScreen({
           }
 
           setSelectedPartnerId(existingSchedule.delivery_partner);
-          setDeliveryTime(existingSchedule.delivery_time ? existingSchedule.delivery_time.substring(0, 5) : '10:00');
+          const baseTime = existingSchedule.delivery_time
+            ? existingSchedule.delivery_time.substring(0, 5)
+            : '10:00';
+          setDeliveryTime(baseTime);
           setLeadTimeMinutes(String(existingSchedule.notification_lead_time_minutes || 30));
 
           const days = existingSchedule.weekdays
-            ? existingSchedule.weekdays.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n))
+            ? existingSchedule.weekdays
+                .split(',')
+                .map(s => parseInt(s.trim(), 10))
+                .filter(n => !isNaN(n))
             : [0, 1, 2, 3, 4, 5, 6];
           setSelectedDays(days);
           setStartDate(existingSchedule.start_date || new Date().toISOString().split('T')[0]);
@@ -138,25 +164,74 @@ export default function CreateEditDailyScheduleScreen({
           setDeliveryAddress(existingSchedule.delivery_address || '');
           setNotes(existingSchedule.notes || '');
 
-          // Items
-          const qMap: { [pId: string]: string } = {};
-          const pMap: { [pId: string]: string } = {};
-          const orderIds: string[] = [];
+          // Populate products & custom prices from existingSchedule.items
+          const pIds: string[] = [];
+          const pPrices: { [pId: string]: string } = {};
+          const singleQtys: { [pId: string]: string } = {};
 
           (existingSchedule.items || []).forEach(it => {
-            const pidStr = String(it.product);
-            qMap[pidStr] = String(it.quantity || 1);
-            pMap[pidStr] = String(parseFloat(it.unit_price) || parseFloat(it.product_price) || 0);
-            if (!orderIds.includes(pidStr)) {
-              orderIds.push(pidStr);
+            const pIdStr = String(it.product);
+            if (!pIds.includes(pIdStr)) {
+              pIds.push(pIdStr);
             }
+            pPrices[pIdStr] = String(
+              parseFloat(it.unit_price) || parseFloat(it.product_price) || 0
+            );
+            singleQtys[pIdStr] = String(it.quantity || 1);
           });
 
-          setCartQuantities(qMap);
-          setCustomUnitPrices(pMap);
-          setAddedOrder(orderIds);
+          // Populate multiSlots from existingSchedule.slots (or fallback to existingSchedule.items)
+          if (existingSchedule.slots && existingSchedule.slots.length > 0) {
+            const slotMap = new Map<string, DeliverySlot>();
+            let slotIdxCounter = 1;
+            existingSchedule.slots.forEach(s => {
+              const timeStr = s.delivery_time ? s.delivery_time.substring(0, 5) : '10:00';
+              if (!slotMap.has(timeStr)) {
+                slotMap.set(timeStr, {
+                  id: `slot_${slotIdxCounter++}`,
+                  deliveryTime: timeStr,
+                  items: [],
+                });
+              }
+              const slotObj = slotMap.get(timeStr)!;
+              const pIdStr = String(s.product);
+              const prod = (prods || []).find((p: BackendProduct) => String(p.id) === pIdStr);
+              const unitPrice = parseFloat(s.unit_price || prod?.price || '0') || 0;
+              const qty = Math.max(1, s.quantity || 1);
+              slotObj.items.push({
+                productId: pIdStr,
+                name: s.product_name || prod?.name || `Product #${pIdStr}`,
+                qty,
+                rawQtyStr: String(qty),
+                price: unitPrice,
+                unit: prod?.unit,
+              });
+            });
+            setMultiSlots(Array.from(slotMap.values()));
+          } else if (existingSchedule.items && existingSchedule.items.length > 0) {
+            const fallbackItems = existingSchedule.items.map(it => {
+              const pIdStr = String(it.product);
+              const prod = (prods || []).find((p: BackendProduct) => String(p.id) === pIdStr);
+              const unitPrice = parseFloat(it.unit_price || it.product_price || prod?.price || '0') || 0;
+              const qty = Math.max(1, it.quantity || 1);
+              return {
+                productId: pIdStr,
+                name: it.product_name || prod?.name || `Product #${pIdStr}`,
+                qty,
+                rawQtyStr: String(qty),
+                price: unitPrice,
+                unit: prod?.unit,
+              };
+            });
+            setMultiSlots([{ id: 'slot_1', deliveryTime: baseTime, items: fallbackItems }]);
+          } else {
+            setMultiSlots([{ id: 'slot_1', deliveryTime: baseTime, items: [] }]);
+          }
+
+          setConfiguredProductIds(pIds);
+          setCustomUnitPrices(pPrices);
+          setSingleSlotQuantities(singleQtys);
         } else if (initialCustomerId) {
-          // Pre-populate customer when opened from Customer Detail
           const matched = (custs || []).find(c => c.id === Number(initialCustomerId));
           if (matched) {
             setSelectedCustomer(matched);
@@ -176,57 +251,48 @@ export default function CreateEditDailyScheduleScreen({
     };
   }, [existingSchedule, initialCustomerId, initialCustomer]);
 
-  // Customer Search loader
+  // Customer search loader
   const fetchCustomerSearchResults = useCallback(async (query: string) => {
     setLoadingCustomers(true);
     try {
       const res = await billingService.getCustomers(query);
       setCustomersList(res || []);
     } catch {
-      // Handled silently
+      // ignore
     } finally {
       setLoadingCustomers(false);
     }
   }, []);
 
-  const handleOpenCustomerModal = () => {
-    setShowCustomerModal(true);
-    fetchCustomerSearchResults(customerSearch);
-  };
-
-  const handleSelectCustomer = (customer: BillingCustomer) => {
-    setSelectedCustomer(customer);
-    if (customer.address && (!deliveryAddress || deliveryAddress.trim() === '')) {
-      setDeliveryAddress(customer.address);
-    }
-    setShowCustomerModal(false);
-  };
-
-  const handleCreateCustomerSubmit = async (data: AddCustomerFormData) => {
-    try {
-      const created = await billingService.createCustomer({
-        name: data.name,
-        phone: data.phone,
-        address: data.address,
-        opening_balance: data.openingBalance,
-      });
-      setSelectedCustomer(created);
-      if (created.address) {
-        setDeliveryAddress(created.address);
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      if (customerSearchQuery.trim()) {
+        fetchCustomerSearchResults(customerSearchQuery);
       }
-      setShowAddCustomerModal(false);
-      setShowCustomerModal(false);
-      AppToast.success('Customer Created', `${created.name} added successfully.`);
-    } catch (err: any) {
-      AppToast.error('Customer Error', err?.message || 'Failed to create customer.');
-    }
-  };
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [customerSearchQuery, fetchCustomerSearchResults]);
 
-  // Weekday toggles
+  // Product helper to get full product info by ID
+  const getProductById = useCallback(
+    (id: string | number): BackendProduct | undefined => {
+      return catalogProducts.find(p => String(p.id) === String(id));
+    },
+    [catalogProducts]
+  );
+
+  // Configured products list with backend details
+  const configuredProducts = useMemo(() => {
+    return configuredProductIds
+      .map(id => getProductById(id))
+      .filter((p): p is BackendProduct => Boolean(p));
+  }, [configuredProductIds, getProductById]);
+
+  // Toggle Weekday
   const toggleWeekday = (day: number) => {
     if (selectedDays.includes(day)) {
       if (selectedDays.length === 1) {
-        AppToast.warning('Validation', 'Please select at least one delivery day.');
+        AppToast.warning('Required', 'At least one delivery day must be selected.');
         return;
       }
       setSelectedDays(selectedDays.filter(d => d !== day));
@@ -235,156 +301,204 @@ export default function CreateEditDailyScheduleScreen({
     }
   };
 
-  // Line items derived for calculation
-  const lineItems = useMemo(() => {
-    const items: Array<{
-      id: string;
-      name: string;
-      unit: string;
-      qty: number;
-      price: number;
-      rawQtyStr: string;
-      rawPriceStr: string;
-      lineTotal: number;
-    }> = [];
+  // Section 3 Slots Management
+  const handleAddSlot = () => {
+    const nextSlotNum = deliverySlots.length + 1;
+    let nextHour = (9 + nextSlotNum) % 24;
+    let defaultTime = `${nextHour.toString().padStart(2, '0')}:00`;
 
-    addedOrder.forEach(pId => {
-      const rawQty = cartQuantities[pId];
-      const parsedQty = parseInt(rawQty || '0', 10);
-      const effectiveQty = isNaN(parsedQty) || parsedQty < 0 ? 0 : parsedQty;
-
-      const prod =
-        catalogProducts.find(p => String(p.id) === String(pId)) ||
-        (appProducts as any[]).find(p => String(p.id) === String(pId));
-
-      const catalogPrice = prod ? parseFloat(prod.price) || 0 : 0;
-      const customPriceStr = customUnitPrices[pId];
-      const effectivePrice =
-        customPriceStr !== undefined && customPriceStr !== ''
-          ? parseFloat(customPriceStr) || 0
-          : catalogPrice;
-
-      items.push({
-        id: pId,
-        name: prod?.name || `Product #${pId}`,
-        unit: prod?.unit || 'unit',
-        qty: effectiveQty,
-        rawQtyStr: rawQty !== undefined ? rawQty : '1',
-        price: effectivePrice,
-        rawPriceStr: customPriceStr !== undefined ? customPriceStr : String(catalogPrice),
-        lineTotal: effectiveQty * effectivePrice,
-      });
-    });
-
-    return items;
-  }, [addedOrder, cartQuantities, customUnitPrices, catalogProducts, appProducts]);
-
-  // Financial summary calculations (reused QuickBilling pattern)
-  const subtotal = useMemo(() => {
-    return lineItems.reduce((acc, curr) => acc + curr.lineTotal, 0);
-  }, [lineItems]);
-
-  const discountAmount = useMemo(() => {
-    const val = parseFloat(discount) || 0;
-    return Math.max(0, Math.min(val, subtotal));
-  }, [discount, subtotal]);
-
-  const grandTotal = useMemo(() => {
-    return Math.max(0, subtotal - discountAmount);
-  }, [subtotal, discountAmount]);
-
-  const totalUnitsCount = useMemo(() => {
-    return lineItems.reduce((acc, curr) => acc + curr.qty, 0);
-  }, [lineItems]);
-
-  // Cart Management
-  const handleOpenProductModal = () => {
-    setProductSearch('');
-    // Initialize modal selected ids with what is already in cart or empty
-    setModalSelectedProductIds([...addedOrder]);
-    setShowProductModal(true);
-  };
-
-  const handleToggleProductInModal = (prodIdStr: string) => {
-    setModalSelectedProductIds(prev => {
-      if (prev.includes(prodIdStr)) {
-        return prev.filter(id => id !== prodIdStr);
-      } else {
-        return [...prev, prodIdStr];
-      }
-    });
-  };
-
-  const handleConfirmModalProducts = () => {
-    // Add all newly selected products to cart
-    modalSelectedProductIds.forEach(pIdStr => {
-      const prod = catalogProducts.find(p => String(p.id) === pIdStr);
-      if (!addedOrder.includes(pIdStr)) {
-        setAddedOrder(prev => (prev.includes(pIdStr) ? prev : [...prev, pIdStr]));
-        setCartQuantities(prev => ({
-          ...prev,
-          [pIdStr]: prev[pIdStr] || '1',
-        }));
-        setCustomUnitPrices(prev => ({
-          ...prev,
-          [pIdStr]: prev[pIdStr] || String(parseFloat(prod?.price || '0') || 0),
-        }));
-      }
-    });
-
-    // If an existing product was unselected in the modal, remove it
-    const removedIds = addedOrder.filter(id => !modalSelectedProductIds.includes(id));
-    if (removedIds.length > 0) {
-      setAddedOrder(prev => prev.filter(id => modalSelectedProductIds.includes(id)));
-      setCartQuantities(prev => {
-        const copy = { ...prev };
-        removedIds.forEach(id => delete copy[id]);
-        return copy;
-      });
-      setCustomUnitPrices(prev => {
-        const copy = { ...prev };
-        removedIds.forEach(id => delete copy[id]);
-        return copy;
-      });
+    // Ensure unique default time
+    const existingTimes = new Set(deliverySlots.map(s => s.deliveryTime));
+    while (existingTimes.has(defaultTime)) {
+      nextHour = (nextHour + 1) % 24;
+      defaultTime = `${nextHour.toString().padStart(2, '0')}:00`;
     }
 
-    setShowProductModal(false);
-  };
+    const newSlotId = `slot_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newSlot: DeliverySlotItem = {
+      id: newSlotId,
+      deliveryTime: defaultTime,
+    };
 
-  const handleRemoveProduct = (pId: string) => {
-    setAddedOrder(prev => prev.filter(id => id !== pId));
-    setCartQuantities(prev => {
-      const copy = { ...prev };
-      delete copy[pId];
-      return copy;
+    setDeliverySlots(prev => [...prev, newSlot]);
+
+    // Initialize slot product quantities with 1 for all configured products by default
+    setSlotProductQuantities(prev => {
+      const slotQtys: { [pId: string]: string } = {};
+      configuredProductIds.forEach(pId => {
+        slotQtys[pId] = '1';
+      });
+      return { ...prev, [newSlotId]: slotQtys };
     });
-    setCustomUnitPrices(prev => {
-      const copy = { ...prev };
-      delete copy[pId];
-      return copy;
+  };
+
+  const handleRemoveSlot = (slotId: string) => {
+    if (deliverySlots.length <= 1) {
+      AppToast.warning('Minimum Slot', 'At least one delivery slot is required.');
+      return;
+    }
+    setDeliverySlots(prev => prev.filter(s => s.id !== slotId));
+    setSlotProductQuantities(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
     });
   };
 
-  const handleQuantityTextChange = (pId: string, text: string) => {
-    const clean = text.replace(/[^0-9]/g, '');
-    setCartQuantities(prev => ({ ...prev, [pId]: clean }));
-  };
-
-  const handlePriceTextChange = (pId: string, text: string) => {
-    const clean = text.replace(/[^0-9.]/g, '');
-    setCustomUnitPrices(prev => ({ ...prev, [pId]: clean }));
-  };
-
-  // Filter products in picker modal
-  const filteredCatalog = useMemo(() => {
-    if (!productSearch.trim()) return catalogProducts;
-    const q = productSearch.toLowerCase();
-    return catalogProducts.filter(
-      p => p.name.toLowerCase().includes(q) || (p.unit && p.unit.toLowerCase().includes(q))
+  const handleUpdateSlotTime = (slotId: string, newTime: string) => {
+    // Check if another slot already uses this time
+    const isDuplicate = deliverySlots.some(
+      s => s.id !== slotId && s.deliveryTime === newTime
     );
-  }, [catalogProducts, productSearch]);
+    if (isDuplicate) {
+      AppToast.warning('Duplicate Time', 'Another delivery slot already uses this exact time.');
+      return;
+    }
 
-  // Validation & Save Schedule
+    setDeliverySlots(prev =>
+      prev.map(s => (s.id === slotId ? { ...s, deliveryTime: newTime } : s))
+    );
+  };
+
+  // Section 4: Product Selection & Pricing Handlers
+  const handleProductsPopupDone = (selectedIds: string[]) => {
+    setConfiguredProductIds(selectedIds);
+
+    setCustomUnitPrices(prev => {
+      const next = { ...prev };
+      selectedIds.forEach(pId => {
+        if (!next[pId]) {
+          const prod = getProductById(pId);
+          next[pId] = prod?.price ? String(prod.price) : '0';
+        }
+      });
+      Object.keys(next).forEach(pId => {
+        if (!selectedIds.includes(pId)) {
+          delete next[pId];
+        }
+      });
+      return next;
+    });
+
+    setSingleSlotQuantities(prev => {
+      const next = { ...prev };
+      selectedIds.forEach(pId => {
+        if (!next[pId]) next[pId] = '1';
+      });
+      Object.keys(next).forEach(pId => {
+        if (!selectedIds.includes(pId)) delete next[pId];
+      });
+      return next;
+    });
+
+    setSlotProductQuantities(prev => {
+      const next = { ...prev };
+      deliverySlots.forEach(slot => {
+        if (!next[slot.id]) next[slot.id] = {};
+        selectedIds.forEach(pId => {
+          if (next[slot.id][pId] === undefined) {
+            next[slot.id][pId] = '1';
+          }
+        });
+        Object.keys(next[slot.id]).forEach(pId => {
+          if (!selectedIds.includes(pId)) {
+            delete next[slot.id][pId];
+          }
+        });
+      });
+      return next;
+    });
+
+    setShowAddProductsPopup(false);
+  };
+
+  const handleRemoveProduct = (productId: string) => {
+    setConfiguredProductIds(prev => prev.filter(id => id !== productId));
+    setCustomUnitPrices(prev => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+    setSingleSlotQuantities(prev => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+    setSlotProductQuantities(prev => {
+      const next = { ...prev };
+      Object.keys(next).forEach(slotId => {
+        if (next[slotId]) {
+          delete next[slotId][productId];
+        }
+      });
+      return next;
+    });
+  };
+
+  const handleUpdateProductPrice = (productId: string, priceStr: string) => {
+    setCustomUnitPrices(prev => ({
+      ...prev,
+      [productId]: priceStr,
+    }));
+  };
+
+  // Section 5: Slot Product Quantity Change Handler
+  const handleUpdateSlotQty = (slotId: string, productId: string, qtyStr: string) => {
+    const cleanQty = qtyStr.replace(/[^0-9]/g, '');
+    setSlotProductQuantities(prev => ({
+      ...prev,
+      [slotId]: {
+        ...(prev[slotId] || {}),
+        [productId]: cleanQty,
+      },
+    }));
+  };
+
+  const handleUpdateSingleQty = (productId: string, qtyStr: string) => {
+    const cleanQty = qtyStr.replace(/[^0-9]/g, '');
+    setSingleSlotQuantities(prev => ({
+      ...prev,
+      [productId]: cleanQty,
+    }));
+  };
+
+  // Calculations: Subtotals & Summaries
+  const getSlotSubtotal = useCallback(
+    (slotId: string) => {
+      let subtotal = 0;
+      const slotQtys = slotProductQuantities[slotId] || {};
+      configuredProductIds.forEach(pId => {
+        const qty = parseInt(slotQtys[pId] || '0', 10);
+        if (qty > 0) {
+          const rate = parseFloat(customUnitPrices[pId] || '0') || 0;
+          subtotal += qty * rate;
+        }
+      });
+      return subtotal;
+    },
+    [slotProductQuantities, configuredProductIds, customUnitPrices]
+  );
+
+  const handleCreateCustomerSubmit = async (formData: AddCustomerFormData) => {
+    try {
+      const created = await billingService.createCustomer({
+        name: formData.name,
+        phone: formData.phone,
+        address: formData.address,
+      });
+      setCustomersList(prev => [created, ...prev]);
+      setSelectedCustomer(created);
+      if (created.address && !deliveryAddress) {
+        setDeliveryAddress(created.address);
+      }
+      setIsAddCustomerModalVisible(false);
+      setIsCustomerModalVisible(false);
+      AppToast.success('Customer Added', `${created.name} selected for schedule.`);
+    } catch (err: any) {
+      AppToast.error('Error', err?.message || 'Failed to create customer.');
+    }
+  };
+
   const handleSaveSchedule = async () => {
     if (!selectedCustomer) {
       AppToast.warning('Required Field', 'Please select a Customer for this delivery schedule.');
@@ -394,33 +508,77 @@ export default function CreateEditDailyScheduleScreen({
       AppToast.warning('Required Field', 'Please assign a fixed Delivery Partner.');
       return;
     }
-    if (lineItems.length === 0) {
-      AppToast.warning('Required Field', 'Please add at least one product with quantity.');
+    if (multiSlots.length === 0) {
+      AppToast.warning('Required Field', 'Please add at least one delivery slot.');
       return;
     }
-
-    const invalidQtyItem = lineItems.find(it => it.qty <= 0);
-    if (invalidQtyItem) {
-      AppToast.warning('Invalid Quantity', `Please enter a valid quantity (> 0) for ${invalidQtyItem.name}.`);
-      return;
-    }
-
     if (selectedDays.length === 0) {
-      AppToast.warning('Required Field', 'Please select delivery weekdays.');
+      AppToast.warning('Required Field', 'Please select at least one delivery day.');
+      return;
+    }
+    if (!startDate.trim()) {
+      AppToast.warning('Required Field', 'Please select a start date.');
       return;
     }
 
-    // Time validation (HH:MM)
-    const timeMatch = deliveryTime.match(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/);
-    if (!timeMatch) {
-      AppToast.warning('Invalid Time', 'Please enter time in 24-hour format HH:MM (e.g. 10:00 or 15:30).');
+    let builtItems: Array<{ product_id: number; quantity: number; unit_price: number }> = [];
+    let builtSlots: Array<{
+      delivery_time: string;
+      product_id: number;
+      quantity: number;
+      unit_price: number;
+    }> = [];
+
+    const times = multiSlots.map(s => s.deliveryTime.trim());
+    const uniqueTimes = new Set(times);
+    if (uniqueTimes.size !== times.length) {
+      AppToast.warning(
+        'Duplicate Slot Time',
+        'Each delivery slot must have a unique delivery time. Please adjust identical slot times.'
+      );
       return;
     }
+
+    for (const slot of multiSlots) {
+      if (slot.items.length === 0) {
+        AppToast.warning(
+          'Empty Slot Allocation',
+          `Slot (${format24To12(slot.deliveryTime)}) has 0 items allocated. Please add at least one product.`
+        );
+        return;
+      }
+      const timeFormatted =
+        slot.deliveryTime.length === 5 ? `${slot.deliveryTime}:00` : slot.deliveryTime;
+      slot.items.forEach(it => {
+        builtSlots.push({
+          delivery_time: timeFormatted,
+          product_id: Number(it.productId),
+          quantity: it.qty,
+          unit_price: it.price,
+        });
+      });
+    }
+
+    const consolidated = calculateConsolidatedSummary(
+      multiSlots,
+      parseFloat(discountRupees || '0') || 0
+    );
+    builtItems = consolidated.productSummary.map(pt => ({
+      product_id: Number(pt.productId),
+      quantity: pt.totalQty,
+      unit_price: pt.unitPrice,
+    }));
+
+    const primaryDeliveryTime = multiSlots[0]?.deliveryTime
+      ? multiSlots[0].deliveryTime.length === 5
+        ? `${multiSlots[0].deliveryTime}:00`
+        : multiSlots[0].deliveryTime
+      : '10:00:00';
 
     const payload: CreateDailySchedulePayload = {
       customer_id: Number(selectedCustomer.id),
       delivery_partner_id: selectedPartnerId,
-      delivery_time: `${deliveryTime}:00`,
+      delivery_time: primaryDeliveryTime,
       notification_lead_time_minutes: parseInt(leadTimeMinutes || '30', 10) || 30,
       weekdays: selectedDays.join(','),
       delivery_address: deliveryAddress.trim() || selectedCustomer.address || 'Store Route',
@@ -428,481 +586,417 @@ export default function CreateEditDailyScheduleScreen({
       end_date: endDate.trim() ? endDate.trim() : null,
       is_active: isActive,
       notes: notes.trim(),
-      items: lineItems.map(it => ({
-        product_id: Number(it.id),
-        quantity: it.qty,
-        unit_price: it.price.toFixed(2),
-      })),
+      items: builtItems,
+      slots: builtSlots,
     };
 
+    setSubmitting(true);
     try {
-      setSubmitting(true);
       if (existingSchedule) {
         await orderService.updateDailySchedule(existingSchedule.id, payload);
-        AppToast.success('Schedule Updated', 'Customer delivery schedule updated successfully.');
+        AppToast.success('Schedule Updated', 'Daily delivery schedule updated successfully.');
       } else {
         await orderService.createDailySchedule(payload);
-        AppToast.success('Schedule Activated', 'Daily delivery schedule created and route assigned.');
+        AppToast.success('Schedule Created', 'Daily delivery schedule created successfully.');
       }
-      navigation.goBack();
+
+      refreshBackendData();
+      setTimeout(() => {
+        navigation.goBack();
+      }, 400);
     } catch (err: any) {
-      AppToast.error('Save Failed', err?.message || 'Could not save schedule.');
+      console.error('Failed to save daily delivery schedule:', err);
+      const errorMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Failed to save daily schedule. Please verify your connection.';
+      AppToast.error('Save Error', errorMsg);
     } finally {
       setSubmitting(false);
     }
   };
 
+  if (loadingInitial) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Loading schedule details...</Text>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Header matching Customers & Home */}
+    <SafeAreaView style={styles.safeArea}>
       <Header
         title={existingSchedule ? 'Edit Daily Schedule' : 'Create Daily Schedule'}
-        showBack={true}
+        showBack
       />
 
-      {loadingInitial ? (
-        <View style={styles.centerLoadingBox}>
-          <ActivityIndicator size="large" color="#8C331A" />
-          <Text style={styles.loadingText}>Loading schedule details...</Text>
-        </View>
-      ) : (
-        <KeyboardAwareScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          enableOnAndroid={true}
-          enableAutomaticScroll={true}
-          extraScrollHeight={Platform.OS === 'android' ? 140 : 100}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* SECTION 1: CUSTOMER SELECTION (Searchable dropdown like QuickBilling) */}
-          <View style={styles.formSectionCard}>
-            <Text style={styles.cardHeaderTitle}>1. CUSTOMER PROFILE</Text>
-            <View style={styles.customerRow}>
-              <View style={styles.customerAvatar}>
-                <Ionicons name="person" size={18} color="#8C331A" />
-              </View>
-
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.customerName}>
-                  {selectedCustomer ? selectedCustomer.name : 'Select Customer (Required)'}
-                </Text>
-                <Text style={styles.customerSub} numberOfLines={1}>
-                  {selectedCustomer
-                    ? `${selectedCustomer.phone ? selectedCustomer.phone + ' • ' : ''}${selectedCustomer.address || 'Store Route'}`
-                    : 'Tap Select to search or add new customer'}
-                </Text>
-              </View>
-
-              {selectedCustomer ? (
-                <View style={styles.customerActionRow}>
-                  <TouchableOpacity
-                    onPress={handleOpenCustomerModal}
-                    style={styles.customerChangeMiniBtn}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.customerChangeMiniText}>Change</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setSelectedCustomer(null)}
-                    style={styles.customerRemoveBtn}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="close-circle-outline" size={18} color="#EF4444" />
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <TouchableOpacity
-                  onPress={handleOpenCustomerModal}
-                  style={styles.customerSelectBtn}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="person-add-outline" size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
-                  <Text style={styles.customerSelectText}>Select</Text>
-                </TouchableOpacity>
-              )}
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.scrollContent}
+        enableOnAndroid={true}
+        extraScrollHeight={Platform.OS === 'ios' ? 40 : 80}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* ================= SECTION 1: CUSTOMER SELECTION ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>1</Text>
             </View>
+            <Text style={styles.cardTitle}>CUSTOMER INFORMATION</Text>
+            <Text style={styles.requiredAsterisk}>*</Text>
           </View>
 
-          {/* SECTION 2: FIXED DELIVERY PARTNER SELECTION (Searchable dropdown) */}
-          <View style={styles.formSectionCard}>
-            <Text style={styles.cardHeaderTitle}>2. FIXED DELIVERY PARTNER</Text>
-            <Text style={styles.sectionSubtitle}>
-              The assigned partner receives this order every scheduled day. Never automatically reassigned.
-            </Text>
-            <DeliveryPartnerDropdown
-              selectedPartnerId={selectedPartnerId}
-              onSelectPartner={(pId) => setSelectedPartnerId(pId)}
-              label="ASSIGN FIXED PARTNER"
-              placeholder="Search or Select Delivery Partner"
-              optional={false}
-              containerStyle={{ marginTop: 8 }}
-            />
-          </View>
-
-          {/* SECTION 3: DELIVERY TIMING & WEEKDAYS */}
-          <View style={styles.formSectionCard}>
-            <Text style={styles.cardHeaderTitle}>3. DELIVERY TIMING & SCHEDULE</Text>
-
-            {/* Time & FCM Lead Time */}
-            <View style={styles.dualInputRow}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <AppTimePicker
-                  label="Target Time"
-                  value={deliveryTime}
-                  onChange={setDeliveryTime}
-                  placeholder="Select Time"
-                  outputFormat="HH:MM"
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.inputFieldLabel}>FCM Alert Lead (Minutes)</Text>
-                <View style={styles.textInputBox}>
-                  <Ionicons name="notifications-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
-                  <TextInput
-                    style={styles.textInputField}
-                    value={leadTimeMinutes}
-                    onChangeText={t => setLeadTimeMinutes(t.replace(/[^0-9]/g, ''))}
-                    placeholder="30"
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="numeric"
-                    maxLength={3}
-                  />
+          {selectedCustomer ? (
+            <View style={styles.selectedCustomerCard}>
+              <View style={styles.customerInfoLeft}>
+                <View style={styles.avatarPlaceholder}>
+                  <Text style={styles.avatarText}>
+                    {selectedCustomer.name ? selectedCustomer.name.charAt(0).toUpperCase() : 'C'}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.selectedCustomerName}>{selectedCustomer.name}</Text>
+                  <Text style={styles.selectedCustomerPhone}>
+                    {selectedCustomer.phone || 'No phone provided'}
+                  </Text>
+                  <Text style={styles.selectedCustomerAddress} numberOfLines={2}>
+                    {selectedCustomer.address || 'No address registered'}
+                  </Text>
                 </View>
               </View>
-            </View>
-
-            {/* Weekday Selection Chips */}
-            <Text style={[styles.inputFieldLabel, { marginTop: 12 }]}>Delivery Weekdays</Text>
-            <View style={styles.weekdaysGrid}>
-              {WEEKDAYS.map(w => {
-                const isSelected = selectedDays.includes(w.day);
-                return (
-                  <TouchableOpacity
-                    key={w.day}
-                    style={[styles.weekdayPill, isSelected && styles.weekdayPillSelected]}
-                    onPress={() => toggleWeekday(w.day)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.weekdayPillText, isSelected && styles.weekdayPillTextSelected]}>
-                      {w.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Start and Optional End Dates */}
-            <View style={[styles.dualInputRow, { marginTop: 12 }]}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <AppDatePicker
-                  label="Start Date"
-                  value={startDate}
-                  onChange={setStartDate}
-                  placeholder="Select Date"
-                  maxDate={endDate || undefined}
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <AppDatePicker
-                  label="End Date (Optional)"
-                  value={endDate}
-                  onChange={setEndDate}
-                  placeholder="Indefinite (Ongoing)"
-                  minDate={startDate || undefined}
-                  clearable={true}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* SECTION 4: PRODUCT SELECTION AND PRICING (Exact QuickBilling Pattern with Direct Editable Qty Box, No +/- Buttons) */}
-          <View style={styles.formSectionCard}>
-            <View style={styles.sectionHeaderBetween}>
-              <Text style={styles.cardHeaderTitle}>4. PRODUCTS & COMMERCIAL PRICING</Text>
               <TouchableOpacity
-                style={styles.addProductBtn}
-                onPress={handleOpenProductModal}
-                activeOpacity={0.8}
+                style={styles.changeCustomerButton}
+                onPress={() => setIsCustomerModalVisible(true)}
               >
-                <Ionicons name="add" size={15} color="#FFFFFF" style={{ marginRight: 3 }} />
-                <Text style={styles.addProductBtnText}>Add Product</Text>
+                <Ionicons name="swap-horizontal" size={16} color={colors.primary} />
+                <Text style={styles.changeCustomerText}>Change</Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.sectionSubtitle}>
-              Quantities and rates are directly editable. Prices lock into generated daily orders.
-            </Text>
+          ) : (
+            <TouchableOpacity
+              style={styles.selectCustomerPlaceholder}
+              onPress={() => setIsCustomerModalVisible(true)}
+            >
+              <Ionicons name="person-add-outline" size={22} color={colors.primary} />
+              <Text style={styles.selectCustomerPlaceholderText}>
+                Select Customer from Directory
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
-            {/* Line items table / card list */}
-            {lineItems.length === 0 ? (
-              <View style={styles.emptyCartBox}>
-                <Ionicons name="cafe-outline" size={32} color="#D1D5DB" style={{ marginBottom: 6 }} />
-                <Text style={styles.emptyCartTitle}>No Products Configured</Text>
-                <Text style={styles.emptyCartSub}>Tap "Add Product" to select items for this daily delivery.</Text>
-              </View>
-            ) : (
-              <View style={styles.cartItemsList}>
-                {lineItems.map(item => (
-                  <View key={item.id} style={styles.cartItemRow}>
-                    <View style={{ flex: 1, marginRight: 8 }}>
-                      <Text style={styles.cartItemTitle} numberOfLines={1}>{item.name}</Text>
-                      <Text style={styles.cartItemUnit}>Unit: {item.unit}</Text>
-                    </View>
-
-                    {/* Rate Input Box */}
-                    <View style={styles.rateCol}>
-                      <Text style={styles.miniColLabel}>Rate (₹)</Text>
-                      <View style={styles.miniInputBox}>
-                        <Text style={styles.currencyPrefix}>₹</Text>
-                        <TextInput
-                          style={styles.miniTextInput}
-                          value={item.rawPriceStr}
-                          onChangeText={t => handlePriceTextChange(item.id, t)}
-                          keyboardType="numeric"
-                          selectTextOnFocus={true}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Quantity Input Box (Strictly No +/- buttons) */}
-                    <View style={styles.qtyCol}>
-                      <Text style={styles.miniColLabel}>Quantity</Text>
-                      <View style={styles.miniInputBox}>
-                        <TextInput
-                          style={styles.miniTextInput}
-                          value={item.rawQtyStr}
-                          onChangeText={t => handleQuantityTextChange(item.id, t)}
-                          keyboardType="numeric"
-                          selectTextOnFocus={true}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Total & Remove */}
-                    <View style={styles.totalCol}>
-                      <Text style={styles.miniColLabel}>Total</Text>
-                      <Text style={styles.lineTotalText}>₹{item.lineTotal.toFixed(2)}</Text>
-                    </View>
-
-                    <TouchableOpacity
-                      onPress={() => handleRemoveProduct(item.id)}
-                      style={styles.removeCartItemBtn}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="trash-outline" size={16} color="#EF4444" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-
-                {/* Financial Breakdown (Subtotal, Discount, Grand Total) */}
-                <View style={styles.financialSummaryBox}>
-                  <View style={styles.summaryLine}>
-                    <Text style={styles.summaryLineLabel}>Product Subtotal</Text>
-                    <Text style={styles.summaryLineValue}>₹{subtotal.toFixed(2)}</Text>
-                  </View>
-
-                  <View style={styles.summaryLine}>
-                    <View>
-                      <Text style={styles.summaryLineLabel}>Schedule Discount (₹)</Text>
-                      <Text style={styles.summaryLineSub}>Applied per daily delivery</Text>
-                    </View>
-                    <View style={styles.discountInputWrap}>
-                      <Text style={styles.currencyPrefix}>₹</Text>
-                      <TextInput
-                        style={styles.discountInput}
-                        value={discount}
-                        onChangeText={t => setDiscount(t.replace(/[^0-9.]/g, ''))}
-                        placeholder="0"
-                        placeholderTextColor="#9CA3AF"
-                        keyboardType="numeric"
-                        selectTextOnFocus={true}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={[styles.summaryLine, styles.grandTotalBorderLine]}>
-                    <View>
-                      <Text style={styles.grandTotalLabel}>Daily Grand Total</Text>
-                      <Text style={styles.grandTotalSub}>
-                        {totalUnitsCount} unit{totalUnitsCount === 1 ? '' : 's'} scheduled
-                      </Text>
-                    </View>
-                    <Text style={styles.grandTotalAmount}>₹{grandTotal.toFixed(2)}</Text>
-                  </View>
-                </View>
-              </View>
-            )}
+        {/* ================= SECTION 2: FIXED DELIVERY PARTNER ASSIGNMENT ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>2</Text>
+            </View>
+            <Text style={styles.cardTitle}>ASSIGN FIXED DELIVERY PARTNER</Text>
+            <Text style={styles.requiredAsterisk}>*</Text>
           </View>
 
-          {/* SECTION 5: SCHEDULE SETTINGS & NOTES */}
-          <View style={styles.formSectionCard}>
-            <Text style={styles.cardHeaderTitle}>5. SCHEDULE SETTINGS</Text>
+          <DeliveryPartnerDropdown
+            selectedPartnerId={selectedPartnerId}
+            onSelectPartner={id => setSelectedPartnerId(id)}
+            label="DELIVERY PARTNER"
+            placeholder="Select Delivery Partner"
+            optional={false}
+          />
+        </View>
 
-            <Text style={styles.inputFieldLabel}>Delivery Address Snapshot</Text>
-            <View style={[styles.textInputBox, { height: 44, marginBottom: 10 }]}>
-              <Ionicons name="location-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
-              <TextInput
-                style={styles.textInputField}
-                value={deliveryAddress}
-                onChangeText={setDeliveryAddress}
-                placeholder="Specific desk, cabin or delivery point"
-                placeholderTextColor="#9CA3AF"
+        {/* ================= SECTION 3: DELIVERY TIMING & SCHEDULE ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>3</Text>
+            </View>
+            <Text style={styles.cardTitle}>DELIVERY TIMING & SCHEDULE</Text>
+          </View>
+
+          {/* Weekday Selection */}
+          <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>DELIVERY DAYS</Text>
+          <View style={styles.weekdaysRow}>
+            {WEEKDAYS.map(w => {
+              const isSelected = selectedDays.includes(w.day);
+              return (
+                <TouchableOpacity
+                  key={w.day}
+                  style={[styles.weekdayChip, isSelected && styles.weekdayChipActive]}
+                  onPress={() => toggleWeekday(w.day)}
+                >
+                  <Text
+                    style={[styles.weekdayChipText, isSelected && styles.weekdayChipTextActive]}
+                  >
+                    {w.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Start and End Date */}
+          <View style={styles.datePickerRow}>
+            <View style={{ flex: 1 }}>
+              <AppDatePicker
+                label="START DATE"
+                value={startDate}
+                onChange={setStartDate}
+                placeholder="YYYY-MM-DD"
               />
             </View>
-
-            <Text style={styles.inputFieldLabel}>Operational Notes (Optional)</Text>
-            <View style={[styles.textInputBox, { height: 44, marginBottom: 12 }]}>
-              <Ionicons name="document-text-outline" size={16} color="#6B7280" style={{ marginRight: 6 }} />
-              <TextInput
-                style={styles.textInputField}
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="e.g. Leave flask at reception, call before entry"
-                placeholderTextColor="#9CA3AF"
+            <View style={{ flex: 1 }}>
+              <AppDatePicker
+                label="END DATE (OPTIONAL)"
+                value={endDate}
+                onChange={setEndDate}
+                placeholder="Indefinite if empty"
               />
             </View>
+          </View>
 
-            {/* Active / Paused Switch */}
+          {/* Reminder Lead Time */}
+          <View style={{ marginTop: spacing.md }}>
+            <Text style={styles.inputLabel}>FCM REMINDER LEAD TIME (MINUTES)</Text>
+            <TextInput
+              style={styles.textInput}
+              keyboardType="numeric"
+              value={leadTimeMinutes}
+              onChangeText={setLeadTimeMinutes}
+              placeholder="30"
+              placeholderTextColor={colors.textMuted}
+            />
+          </View>
+        </View>
+
+        {/* ================= SECTION 4: DELIVERY SLOTS ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>4</Text>
+            </View>
+            <Text style={styles.cardTitle}>DELIVERY SLOTS *</Text>
+          </View>
+
+          <DeliverySlotEditor
+            slots={multiSlots}
+            onChangeSlots={setMultiSlots}
+            catalogProducts={catalogProducts}
+            customUnitPrices={customUnitPrices}
+            showConsolidatedSummary={false}
+            showDiscountInput={false}
+          />
+        </View>
+
+        {/* ================= SECTION 5: DAILY SUMMARY ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>5</Text>
+            </View>
+            <Text style={styles.cardTitle}>DAILY SUMMARY</Text>
+          </View>
+
+          {(() => {
+            const summary = calculateConsolidatedSummary(
+              multiSlots,
+              parseFloat(discountRupees || '0') || 0
+            );
+            return (
+              <View>
+                {summary.productSummary.length === 0 ? (
+                  <Text style={styles.noSummaryText}>No products added to slots yet</Text>
+                ) : (
+                  summary.productSummary.map(prod => (
+                    <View key={prod.productId} style={styles.totalRow}>
+                      <Text style={styles.summaryCellName} numberOfLines={1}>
+                        {prod.name} × {prod.totalQty}
+                      </Text>
+                      <Text style={styles.summaryCellAmount}>₹{prod.totalAmount}</Text>
+                    </View>
+                  ))
+                )}
+
+                <View style={styles.divider} />
+
+                <View style={styles.totalRow}>
+                  <Text style={styles.totalRowLabel}>Subtotal</Text>
+                  <Text style={styles.totalRowValue}>₹{summary.subtotal}</Text>
+                </View>
+
+                <View style={styles.discountRow}>
+                  <Text style={styles.discountLabel}>Discount (₹)</Text>
+                  <TextInput
+                    style={styles.discountInput}
+                    keyboardType="numeric"
+                    value={discountRupees}
+                    onChangeText={text => {
+                      const clean = text.replace(/[^0-9.]/g, '');
+                      const num = parseFloat(clean);
+                      if (!isNaN(num) && num > summary.subtotal && summary.subtotal > 0) {
+                        setDiscountRupees(String(summary.subtotal));
+                      } else {
+                        setDiscountRupees(clean);
+                      }
+                    }}
+                    placeholder="0"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                </View>
+
+                <View style={styles.grandTotalContainer}>
+                  <Text style={styles.grandTotalLabel}>Grand Total</Text>
+                  <Text style={styles.grandTotalValue}>₹{summary.grandTotal}</Text>
+                </View>
+              </View>
+            );
+          })()}
+        </View>
+
+        {/* ================= SECTION 6: DELIVERY ADDRESS & INSTRUCTIONS ================= */}
+        <View style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionNumberBadge}>
+              <Text style={styles.sectionNumberText}>6</Text>
+            </View>
+            <Text style={styles.cardTitle}>DELIVERY ADDRESS & INSTRUCTIONS</Text>
+          </View>
+
+          <Text style={styles.inputLabel}>DELIVERY ADDRESS</Text>
+          <TextInput
+            style={[styles.textInput, { height: 60, textAlignVertical: 'top' }]}
+            multiline
+            value={deliveryAddress}
+            onChangeText={setDeliveryAddress}
+            placeholder="Specific room, floor, or gate address..."
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={[styles.inputLabel, { marginTop: spacing.md }]}>SCHEDULE NOTES</Text>
+          <TextInput
+            style={[styles.textInput, { height: 60, textAlignVertical: 'top' }]}
+            multiline
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="e.g., Leave tea outside office door, ring bell twice..."
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <View style={styles.toggleRow}>
+            <View>
+              <Text style={styles.toggleLabel}>Schedule Active Status</Text>
+            </View>
             <TouchableOpacity
-              style={styles.activeToggleRow}
+              style={[styles.switchTrack, isActive && styles.switchTrackActive]}
               onPress={() => setIsActive(!isActive)}
               activeOpacity={0.8}
             >
-              <Ionicons
-                name={isActive ? 'checkbox' : 'square-outline'}
-                size={20}
-                color={isActive ? '#8C331A' : '#9CA3AF'}
-                style={{ marginRight: 8 }}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.activeToggleTitle}>
-                  {isActive ? 'Schedule Active' : 'Schedule Paused'}
-                </Text>
-                <Text style={styles.activeToggleSub}>
-                  {isActive
-                    ? 'Orders will generate automatically on scheduled days.'
-                    : 'Paused: No orders will generate until resumed.'}
-                </Text>
-              </View>
+              <View style={[styles.switchThumb, isActive && styles.switchThumbActive]} />
             </TouchableOpacity>
           </View>
+        </View>
 
-          {/* Save Schedule Button */}
-          <TouchableOpacity
-            style={[styles.saveScheduleBtn, submitting && { opacity: 0.7 }]}
-            onPress={handleSaveSchedule}
-            disabled={submitting}
-            activeOpacity={0.85}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.saveScheduleBtnText}>
-                  {existingSchedule ? 'Update Daily Schedule' : 'Save & Activate Schedule'}
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </KeyboardAwareScrollView>
-      )}
+        {/* Submit Button */}
+        <TouchableOpacity
+          style={[styles.saveButton, submitting && styles.saveButtonDisabled]}
+          onPress={handleSaveSchedule}
+          disabled={submitting}
+        >
+          {submitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.saveButtonText}>
+                {existingSchedule ? 'Update Schedule' : 'Create Daily Schedule'}
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </KeyboardAwareScrollView>
 
-      {/* Customer Selection Modal (Centered Keyboard-Aware Dialog) */}
+      {/* Customer Selection Modal */}
       <Modal
-        visible={showCustomerModal}
+        visible={isCustomerModalVisible}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setShowCustomerModal(false)}
+        onRequestClose={() => setIsCustomerModalVisible(false)}
       >
         <KeyboardAvoidingView
-          style={styles.centeredModalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
+          style={styles.modalOverlay}
         >
-          <View style={styles.centeredModalCard}>
-            <View style={styles.centeredModalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.centeredModalTitle}>Select Customer</Text>
-                <Text style={styles.centeredModalSub}>Choose existing customer or add new account</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowCustomerModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="close" size={22} color="#4B5563" />
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Customer</Text>
+              <TouchableOpacity onPress={() => setIsCustomerModalVisible(false)}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            {/* Search Input */}
-            <View style={styles.modalSearchWrap}>
-              <Ionicons name="search-outline" size={17} color="#888" style={{ marginRight: 8 }} />
+            <View style={styles.modalSearchBox}>
+              <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
               <TextInput
                 style={styles.modalSearchInput}
-                placeholder="Search by name, phone or company..."
-                placeholderTextColor="#9CA3AF"
-                value={customerSearch}
-                onChangeText={t => {
-                  setCustomerSearch(t);
-                  fetchCustomerSearchResults(t);
-                }}
+                placeholder="Search by name or phone..."
+                placeholderTextColor={colors.textMuted}
+                value={customerSearchQuery}
+                onChangeText={setCustomerSearchQuery}
               />
-              {customerSearch.length > 0 && (
-                <TouchableOpacity onPress={() => { setCustomerSearch(''); fetchCustomerSearchResults(''); }}>
-                  <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+              {customerSearchQuery ? (
+                <TouchableOpacity onPress={() => setCustomerSearchQuery('')}>
+                  <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
 
-            {/* Add New Customer Action */}
             <TouchableOpacity
-              style={styles.modalAddCustomerBtn}
-              onPress={() => setShowAddCustomerModal(true)}
-              activeOpacity={0.8}
+              style={styles.modalAddNewBtn}
+              onPress={() => {
+                setIsCustomerModalVisible(false);
+                setIsAddCustomerModalVisible(true);
+              }}
             >
-              <Ionicons name="person-add" size={16} color="#8C331A" style={{ marginRight: 6 }} />
-              <Text style={styles.modalAddCustomerBtnText}>+ Create New Customer Profile</Text>
+              <Ionicons name="person-add-outline" size={18} color={colors.primary} />
+              <Text style={styles.modalAddNewBtnText}>+ Add New Customer</Text>
             </TouchableOpacity>
 
-            {/* Customer List */}
             {loadingCustomers ? (
-              <ActivityIndicator size="large" color="#8C331A" style={{ marginVertical: 30 }} />
+              <ActivityIndicator style={{ marginTop: 20 }} color={colors.primary} />
             ) : (
               <FlatList
                 data={customersList}
                 keyExtractor={item => String(item.id)}
-                showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                style={styles.customerListScrollView}
-                contentContainerStyle={{ paddingBottom: 10 }}
                 renderItem={({ item }) => (
                   <TouchableOpacity
-                    style={styles.customerOptionItem}
-                    onPress={() => handleSelectCustomer(item)}
-                    activeOpacity={0.7}
+                    style={styles.customerListItem}
+                    onPress={() => {
+                      setSelectedCustomer(item);
+                      if (item.address && !deliveryAddress) {
+                        setDeliveryAddress(item.address);
+                      }
+                      setIsCustomerModalVisible(false);
+                    }}
                   >
-                    <View style={styles.customerOptionAvatar}>
-                      <Text style={styles.customerOptionInitials}>
-                        {(item.name || 'C').slice(0, 2).toUpperCase()}
+                    <View style={styles.avatarPlaceholderSmall}>
+                      <Text style={styles.avatarTextSmall}>
+                        {item.name ? item.name.charAt(0).toUpperCase() : 'C'}
                       </Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.customerOptionName}>{item.name}</Text>
-                      <Text style={styles.customerOptionSub} numberOfLines={1}>
-                        {item.phone ? item.phone + ' • ' : ''}{item.address || 'Local Route'}
+                      <Text style={styles.customerItemName}>{item.name}</Text>
+                      <Text style={styles.customerItemPhone}>{item.phone || 'No phone'}</Text>
+                      <Text style={styles.customerItemAddress} numberOfLines={1}>
+                        {item.address || 'No address registered'}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={16} color="#D1D5DB" />
                   </TouchableOpacity>
                 )}
                 ListEmptyComponent={
-                  <View style={{ paddingVertical: 30, alignItems: 'center' }}>
-                    <Text style={{ color: '#6B7280', fontSize: 13, fontFamily: 'Inter-Medium' }}>
-                      No customers found matching search.
-                    </Text>
-                  </View>
+                  <Text style={styles.emptyListText}>No customers found matching search.</Text>
                 }
               />
             )}
@@ -912,847 +1006,789 @@ export default function CreateEditDailyScheduleScreen({
 
       {/* Add Customer Modal */}
       <AddCustomerModal
-        visible={showAddCustomerModal}
-        onClose={() => setShowAddCustomerModal(false)}
+        visible={isAddCustomerModalVisible}
+        onClose={() => setIsAddCustomerModalVisible(false)}
         onSubmit={handleCreateCustomerSubmit}
       />
 
-      {/* Product Selection Modal (Centered Middle Popup with Keyboard Awareness and Multi-Select) */}
-      <Modal
-        visible={showProductModal}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setShowProductModal(false)}
-      >
-        <View style={styles.middleModalOverlay}>
-          <View style={styles.middleModalCard}>
-            {/* Header */}
-            <View style={styles.middleModalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.middleModalTitle}>Add Products</Text>
-                <Text style={styles.middleModalSub}>
-                  Select one or multiple items for this daily schedule
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowProductModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="close" size={22} color="#4B5563" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Keyboard-Aware Search Input */}
-            <View style={styles.middleModalSearchWrap}>
-              <Ionicons name="search-outline" size={17} color="#888" style={{ marginRight: 8 }} />
-              <TextInput
-                style={styles.modalSearchInput}
-                placeholder="Search products by name or unit..."
-                placeholderTextColor="#9CA3AF"
-                value={productSearch}
-                onChangeText={setProductSearch}
-                clearButtonMode="while-editing"
-              />
-              {productSearch.length > 0 && (
-                <TouchableOpacity onPress={() => setProductSearch('')}>
-                  <Ionicons name="close-circle" size={16} color="#9CA3AF" />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Quick Action to Create New Product via standard Products workflow */}
-            <TouchableOpacity
-              style={styles.modalAddProductBtn}
-              onPress={() => {
-                setShowProductModal(false);
-                navigation.navigate('Products', { openAddModal: true });
-              }}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="add-circle-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
-              <Text style={styles.modalAddProductBtnText}>+ Create New Product in Catalog</Text>
-            </TouchableOpacity>
-
-            {/* Products List with Multi-Select Checkboxes */}
-            <FlatList
-              data={filteredCatalog}
-              keyExtractor={item => String(item.id)}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={styles.productListScrollView}
-              contentContainerStyle={{ paddingBottom: 10 }}
-              renderItem={({ item }) => {
-                const idStr = String(item.id);
-                const isSelected = modalSelectedProductIds.includes(idStr);
-
-                return (
-                  <TouchableOpacity
-                    style={[styles.productOptionRow, isSelected && styles.productOptionRowSelected]}
-                    onPress={() => handleToggleProductInModal(idStr)}
-                    activeOpacity={0.7}
-                  >
-                    <View
-                      style={[
-                        styles.productCheckbox,
-                        isSelected && styles.productCheckboxSelected,
-                      ]}
-                    >
-                      {isSelected ? (
-                        <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                      ) : null}
-                    </View>
-
-                    <View style={styles.productIconBox}>
-                      <Ionicons name="cafe" size={16} color="#8C331A" />
-                    </View>
-
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={styles.productOptionName}>{item.name}</Text>
-                      <Text style={styles.productOptionSub}>
-                        Standard: ₹{parseFloat(item.price).toFixed(2)}{' '}
-                        {item.unit ? `• per ${item.unit}` : ''}
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={[
-                        styles.productOptionPriceTag,
-                        isSelected && { color: '#8C331A', fontWeight: '800' },
-                      ]}
-                    >
-                      ₹{parseFloat(item.price).toFixed(2)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              }}
-              ListEmptyComponent={
-                <View style={{ paddingVertical: 30, alignItems: 'center' }}>
-                  <Ionicons name="search-outline" size={28} color="#D1D5DB" style={{ marginBottom: 6 }} />
-                  <Text style={{ color: '#6B7280', fontSize: 13, fontFamily: 'Inter-Medium' }}>
-                    No products found matching "{productSearch}".
-                  </Text>
-                </View>
-              }
-            />
-
-            {/* Middle Popup Footer with Selection Count and Confirm Action */}
-            <View style={styles.middleModalFooter}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.selectedCountText}>
-                  {modalSelectedProductIds.length} item{modalSelectedProductIds.length === 1 ? '' : 's'} selected
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.cancelModalBtn}
-                onPress={() => setShowProductModal(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.cancelModalBtnText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.confirmModalBtn}
-                onPress={handleConfirmModalProducts}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="checkmark" size={15} color="#FFFFFF" style={{ marginRight: 4 }} />
-                <Text style={styles.confirmModalBtnText}>Done</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Reusable Add Products Popup */}
+      <AddProductsPopup
+        visible={showAddProductsPopup}
+        catalogProducts={catalogProducts}
+        selectedProductIds={configuredProductIds}
+        onClose={() => setShowAddProductsPopup(false)}
+        onConfirm={handleProductsPopupDone}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
     backgroundColor: '#FAF8F5',
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 40,
-  },
-  centerLoadingBox: {
+  loadingContainer: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 30,
+    alignItems: 'center',
+    backgroundColor: '#FAF8F5',
   },
   loadingText: {
-    fontSize: 13,
-    fontFamily: 'Inter-Medium',
-    color: '#6B7280',
-    marginTop: 10,
+    ...typography.body,
+    marginTop: 12,
+    fontSize: 14,
+    color: colors.textSecondary,
   },
-  formSectionCard: {
+  scrollContent: {
+    padding: spacing.md,
+    paddingBottom: 60,
+  },
+  card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 14,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    ...shadows.sm,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    borderColor: '#F0ECE6',
   },
-  cardHeaderTitle: {
-    fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#8C331A',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  sectionSubtitle: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    lineHeight: 15,
-    marginBottom: 8,
-  },
-  sectionHeaderBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  customerRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
+    marginBottom: spacing.sm,
   },
-  customerAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FDEBE4',
-    alignItems: 'center',
+  sectionNumberBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
   },
-  customerName: {
-    fontSize: 15,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#1F2937',
+  sectionNumberText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
-  customerSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
+  cardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+    letterSpacing: 0.5,
+  },
+  requiredAsterisk: {
+    color: colors.danger,
+    fontSize: 14,
+    marginLeft: 4,
+    fontWeight: 'bold',
+  },
+  sectionSubtext: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+    marginBottom: spacing.sm,
+  },
+  selectedCustomerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FBF9F7',
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#EFEAE3',
+  },
+  customerInfoLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarPlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primary + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  avatarText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: colors.primary,
+  },
+  selectedCustomerName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  selectedCustomerPhone: {
+    fontSize: 12,
+    color: colors.textSecondary,
     marginTop: 2,
   },
-  customerActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  customerChangeMiniBtn: {
-    backgroundColor: '#F3EFEA',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-  },
-  customerChangeMiniText: {
+  selectedCustomerAddress: {
     fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#8C331A',
+    color: colors.textMuted,
+    marginTop: 2,
   },
-  customerRemoveBtn: {
-    padding: 4,
-  },
-  customerSelectBtn: {
+  changeCustomerButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  customerSelectText: {
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  dualInputRow: {
-    flexDirection: 'row',
-    marginTop: 8,
-  },
-  inputFieldLabel: {
-    fontSize: 10,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#6B7280',
-    marginBottom: 4,
-  },
-  textInputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-    borderWidth: 1,
-    borderColor: '#EFEAE4',
-    borderRadius: 8,
     paddingHorizontal: 10,
-    height: 42,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primary + '15',
+    marginLeft: 8,
   },
-  textInputField: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: 'Inter-Medium',
-    color: '#1F2937',
-    padding: 0,
+  changeCustomerText: {
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
+    marginLeft: 4,
   },
-  weekdaysGrid: {
+  selectCustomerPlaceholder: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  weekdayPill: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary + '50',
+    borderStyle: 'dashed',
+    backgroundColor: '#FAF5F2',
+  },
+  selectCustomerPlaceholderText: {
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  toggleLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  toggleSubtext: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  switchTrack: {
+    width: 48,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#D1C7BD',
+    padding: 2,
+    justifyContent: 'center',
+  },
+  switchTrackActive: {
+    backgroundColor: colors.primary,
+  },
+  switchThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+  },
+  switchThumbActive: {
+    transform: [{ translateX: 22 }],
+  },
+  timePickerContainer: {
+    marginTop: spacing.sm,
+  },
+  slotsContainer: {
+    marginTop: spacing.sm,
+  },
+  slotsHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  slotsHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  addSlotButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primary + '15',
+  },
+  addSlotButtonText: {
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  slotRowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  slotIndexBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F0ECE6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+    marginTop: 18,
+  },
+  slotIndexBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  deleteSlotButton: {
+    padding: 8,
+    marginTop: 18,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    marginBottom: 6,
+    letterSpacing: 0.5,
+  },
+  weekdaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  weekdayChip: {
+    flex: 1,
     paddingVertical: 8,
     marginHorizontal: 2,
-    borderRadius: 8,
-    backgroundColor: '#FAF8F5',
+    borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: '#EFEAE4',
+    borderColor: '#DCD4CC',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
-  weekdayPillSelected: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
+  weekdayChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
-  weekdayPillText: {
-    fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#6B7280',
+  weekdayChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
-  weekdayPillTextSelected: {
+  weekdayChipTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  datePickerRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: spacing.xs,
+  },
+  textInput: {
+    backgroundColor: '#FBF9F7',
+    borderWidth: 1,
+    borderColor: '#E2DBD2',
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: colors.textPrimary,
   },
   addProductBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8C331A',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
   },
   addProductBtnText: {
-    fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
     color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
-  emptyCartBox: {
+  emptyProductsPlaceholder: {
+    padding: spacing.lg,
+    borderWidth: 1.5,
+    borderColor: '#E2DBD2',
+    borderStyle: 'dashed',
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 24,
     backgroundColor: '#FAF8F5',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#F3EFEA',
-    borderStyle: 'dashed',
+  },
+  emptyProductsPlaceholderText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: 'center',
     marginTop: 8,
   },
-  emptyCartTitle: {
-    fontSize: 13,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#4B5563',
+  productListContainer: {
+    marginTop: spacing.xs,
   },
-  emptyCartSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  cartItemsList: {
-    marginTop: 8,
-  },
-  cartItemRow: {
+  productListTableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#EFEAE4',
-    marginBottom: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFEAE3',
+    marginBottom: 6,
   },
-  cartItemTitle: {
-    fontSize: 13,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  cartItemUnit: {
+  tableHeaderCell: {
     fontSize: 10,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 2,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
   },
-  rateCol: {
-    width: 65,
-    marginRight: 6,
-  },
-  qtyCol: {
-    width: 55,
-    marginRight: 6,
-  },
-  totalCol: {
-    width: 60,
-    alignItems: 'flex-end',
-    marginRight: 8,
-  },
-  miniColLabel: {
-    fontSize: 9,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#9CA3AF',
-    marginBottom: 2,
-  },
-  miniInputBox: {
+  productTableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F4EFEB',
+  },
+  productRowName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  productRowUnit: {
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  productRowStdRate: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  rateInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FBF9F7',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    height: 32,
+    borderColor: '#DCD4CC',
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    height: 34,
+    width: 80,
   },
   currencyPrefix: {
-    fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    color: '#8C331A',
+    fontSize: 12,
+    color: colors.textSecondary,
     marginRight: 2,
   },
-  miniTextInput: {
+  rateInput: {
     flex: 1,
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    color: '#1F2937',
-    textAlign: 'center',
-    padding: 0,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    paddingVertical: 2,
+    textAlign: 'right',
   },
-  lineTotalText: {
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#8C331A',
-    marginTop: 6,
-  },
-  removeCartItemBtn: {
+  removeProductBtn: {
+    marginLeft: 8,
     padding: 4,
   },
-  financialSummaryBox: {
-    backgroundColor: '#FCFAF8',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#F3EFEA',
-    padding: 12,
-    marginTop: 6,
+  singleSlotQuantitySection: {
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#EFEAE3',
   },
-  summaryLine: {
+  slotBreakdownHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+    marginBottom: spacing.xs,
+  },
+  breakdownNoticeText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    padding: spacing.md,
+    textAlign: 'center',
+  },
+  slotBreakdownCard: {
+    backgroundColor: '#FDFBF9',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#ECE5DC',
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  slotBreakdownHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFEAE3',
+    paddingBottom: 6,
+    marginBottom: 8,
   },
-  summaryLineLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter-Medium',
-    color: '#4B5563',
-  },
-  summaryLineValue: {
-    fontSize: 13,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  summaryLineSub: {
-    fontSize: 10,
-    fontFamily: 'Inter-Regular',
-    color: '#9CA3AF',
-  },
-  discountInputWrap: {
+  slotBreakdownTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  slotBadgeSmall: {
+    backgroundColor: colors.primary + '20',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  slotBadgeSmallText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  slotBreakdownTime: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  slotSubtotalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  slotSubtotalLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  slotSubtotalValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  slotProductsList: {
+    gap: 6,
+  },
+  slotProductRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  slotProductName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  slotProductRate: {
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  slotQtyControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  qtyLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginRight: 4,
+  },
+  slotQtyInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 6,
-    paddingHorizontal: 6,
+    borderColor: '#DCD4CC',
+    borderRadius: radius.sm,
+    width: 50,
     height: 32,
-    width: 80,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    paddingVertical: 2,
+    marginRight: 8,
+  },
+  slotLineTotal: {
+    width: 65,
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  summaryTable: {
+    backgroundColor: '#FBF9F7',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#ECE5DC',
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  summaryTableHeader: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2DBD2',
+    paddingBottom: 6,
+    marginBottom: 6,
+  },
+  summaryHeaderCell: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  summaryTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  summaryCellName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  summaryCellRate: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  summaryCellQty: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  summaryCellAmount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  noSummaryText: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
+  slotSubtotalsList: {
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+    backgroundColor: '#FAF5F2',
+    borderRadius: radius.sm,
+  },
+  slotSubtotalsTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: 4,
+  },
+  slotSubtotalItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  slotSubtotalItemLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  slotSubtotalItemValue: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#ECE5DC',
+    marginVertical: spacing.sm,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3,
+  },
+  totalRowLabel: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  totalRowValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  discountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3,
+  },
+  discountLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginRight: 6,
   },
   discountInput: {
-    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCD4CC',
+    borderRadius: radius.sm,
+    width: 44,
+    height: 28,
+    textAlign: 'center',
     fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    color: '#1F2937',
-    padding: 0,
-    textAlign: 'right',
+    fontWeight: '600',
+    color: colors.textPrimary,
+    paddingVertical: 2,
   },
-  grandTotalBorderLine: {
-    borderTopWidth: 1,
-    borderTopColor: '#EFEAE4',
-    paddingTop: 8,
-    marginTop: 6,
+  discountValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.danger,
+  },
+  grandTotalContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.primary,
   },
   grandTotalLabel: {
     fontSize: 14,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#1F2937',
+    fontWeight: 'bold',
+    color: colors.primary,
   },
-  grandTotalSub: {
-    fontSize: 10,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  grandTotalAmount: {
+  grandTotalValue: {
     fontSize: 18,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#8C331A',
+    fontWeight: 'bold',
+    color: colors.primary,
   },
-  activeToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#EFEAE4',
-  },
-  activeToggleTitle: {
-    fontSize: 13,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  activeToggleSub: {
+  billingNote: {
     fontSize: 10,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 2,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    marginTop: 6,
+    textAlign: 'center',
   },
-  saveScheduleBtn: {
+  saveButton: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#8C331A',
-    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
     paddingVertical: 14,
-    marginTop: 4,
-    marginBottom: 20,
-    shadowColor: '#8C331A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-    elevation: 3,
+    marginTop: spacing.sm,
+    ...shadows.md,
   },
-  saveScheduleBtnText: {
-    fontSize: 14,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
+  saveButtonDisabled: {
+    opacity: 0.6,
+  },
+  saveButtonText: {
     color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginLeft: 8,
   },
-  /* Centered Keyboard-Aware Customer Selection Dialog */
-  centeredModalOverlay: {
+  modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 24,
+    padding: 20,
   },
-  centeredModalCard: {
+  modalContainer: {
     width: '100%',
-    maxHeight: '85%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 8,
+    borderRadius: 16,
+    maxHeight: '80%',
+    padding: spacing.md,
   },
-  centeredModalHeader: {
+  modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: spacing.md,
   },
-  centeredModalTitle: {
+  modalTitle: {
     fontSize: 16,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#1F2937',
+    fontWeight: 'bold',
+    color: colors.textPrimary,
   },
-  centeredModalSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  customerListScrollView: {
-    maxHeight: 340,
-  },
-  modalSearchWrap: {
+  modalSearchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-    borderWidth: 1,
-    borderColor: '#EFEAE4',
-    borderRadius: 10,
+    backgroundColor: '#F5F2EE',
+    borderRadius: radius.md,
     paddingHorizontal: 10,
-    height: 42,
-    marginBottom: 10,
+    marginBottom: spacing.sm,
+    height: 40,
   },
   modalSearchInput: {
     flex: 1,
     fontSize: 13,
-    fontFamily: 'Inter-Medium',
-    color: '#1F2937',
-    padding: 0,
-  },
-  modalAddCustomerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FDEBE4',
-    borderWidth: 1,
-    borderColor: '#F5C6B8',
-    borderRadius: 8,
-    paddingVertical: 9,
-    marginBottom: 10,
-  },
-  modalAddCustomerBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#8C331A',
-  },
-  customerOptionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
-  },
-  customerOptionAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#F3EFEA',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  customerOptionInitials: {
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#8C331A',
-  },
-  customerOptionName: {
-    fontSize: 14,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  customerOptionSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  productOptionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3EFEA',
-  },
-  productOptionRowSelected: {
-    backgroundColor: '#FDEBE4',
-  },
-  productCheckbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: '#D1D5DB',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  productCheckboxSelected: {
-    backgroundColor: '#8C331A',
-    borderColor: '#8C331A',
-  },
-  productOptionPriceTag: {
-    fontSize: 12,
-    fontFamily: 'Inter-SemiBold',
-    color: '#4B5563',
+    color: colors.textPrimary,
     marginLeft: 6,
   },
-  productIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#FDEBE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productOptionName: {
-    fontSize: 13,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  productOptionSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  inCartBadge: {
-    backgroundColor: '#8C331A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  inCartBadgeText: {
-    fontSize: 10,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  /* Middle Popup Styles */
-  middleModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-  },
-  middleModalCard: {
-    width: '100%',
-    maxHeight: '85%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  middleModalHeader: {
+  modalAddNewBtn: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    marginBottom: spacing.sm,
   },
-  middleModalTitle: {
-    fontSize: 16,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '800',
-    color: '#1F2937',
+  modalAddNewBtnText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 6,
   },
-  middleModalSub: {
-    fontSize: 11,
-    fontFamily: 'Inter-Regular',
-    color: '#6B7280',
+  customerListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0ECE6',
+  },
+  avatarPlaceholderSmall: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary + '15',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  avatarTextSmall: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: colors.primary,
+  },
+  customerItemName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  customerItemPhone: {
+    fontSize: 12,
+    color: colors.textSecondary,
     marginTop: 1,
   },
-  middleModalSearchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FAF8F5',
-    borderWidth: 1,
-    borderColor: '#EFEAE4',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    height: 42,
-    marginBottom: 8,
-  },
-  modalAddProductBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FDEBE4',
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  modalAddProductBtnText: {
+  customerItemAddress: {
     fontSize: 11,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#8C331A',
+    color: colors.textMuted,
+    marginTop: 1,
   },
-  productListScrollView: {
-    maxHeight: 340,
-  },
-  middleModalFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#F3EFEA',
-    paddingTop: 12,
-    marginTop: 6,
-    gap: 8,
-  },
-  selectedCountText: {
-    fontSize: 12,
-    fontFamily: 'Inter-SemiBold',
-    fontWeight: '700',
-    color: '#8C331A',
-  },
-  cancelModalBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
-  },
-  cancelModalBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter-SemiBold',
-    fontWeight: '600',
-    color: '#4B5563',
-  },
-  confirmModalBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#8C331A',
-  },
-  confirmModalBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
+  emptyListText: {
+    textAlign: 'center',
+    color: colors.textMuted,
+    fontSize: 13,
+    marginVertical: 20,
   },
 });

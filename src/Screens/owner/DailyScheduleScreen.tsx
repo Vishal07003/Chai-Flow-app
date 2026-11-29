@@ -19,6 +19,7 @@ import orderService, {
   DailyDeliverySchedule,
 } from '../../services/order.service';
 import AppToast from '../../utils/toast';
+import { formatTime } from '../../utils/helpers';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 interface DailyScheduleScreenProps {
@@ -294,7 +295,7 @@ export default function DailyScheduleScreen({ navigation }: DailyScheduleScreenP
                   .filter(Boolean)
                   .join(', ')
               : 'Everyday';
-            const timeDisplay = sched.delivery_time ? sched.delivery_time.substring(0, 5) : '10:00';
+            const timeDisplay = sched.delivery_time ? formatTime(sched.delivery_time) : '10:00 AM';
             const itemsList = (sched.items || [])
               .map(i => `${i.quantity}x ${i.product_name}`)
               .join('  •  ');

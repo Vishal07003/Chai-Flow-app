@@ -22,8 +22,9 @@ import billingService, { BillingCustomer } from '../../services/billing.service'
 import orderService from '../../services/order.service';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
 import draftService, { DraftInvoice } from '../../services/draft.service';
-import { CustomDialog, ConfirmDialog, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker } from '../../components/common';
+import { CustomDialog, ConfirmDialog, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
 import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
+import productService, { BackendProduct } from '../../services/product.service';
 import { colors, typography, radius, spacing, shadows } from '../../theme';
 
 const TEA_IMAGES: { [key: string]: string } = {
@@ -134,6 +135,18 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
   const [loadingPartners, setLoadingPartners] = useState<boolean>(false);
 
+  // --- MULTI-SLOT DELIVERY STATE (Shared DeliverySlotEditor) ---
+  const [multiSlots, setMultiSlots] = useState<DeliverySlot[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<BackendProduct[]>([]);
+
+  useEffect(() => {
+    productService
+      .getProducts()
+      .then(prods => setCatalogProducts(prods || []))
+      .catch(err => console.log('Error fetching catalog products for slot editor:', err));
+  }, []);
+  // ----------------------------------------------------
+
   // Payment Options: Status (Full, Partial, Unpaid), Method (Cash only)
   const [paymentStatus, setPaymentStatus] = useState<'FULL' | 'PARTIAL' | 'UNPAID'>('FULL');
   const paymentMethod: 'cash' = 'cash';
@@ -241,9 +254,16 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     return items;
   }, [addedOrder, cartQuantities, products, customUnitPrices, parseProductPrice]);
 
+  const slotsSummary = useMemo(() => {
+    return calculateConsolidatedSummary(multiSlots, 0);
+  }, [multiSlots]);
+  const slotsSubtotal = slotsSummary.subtotal;
+  const slotsItemsCount = slotsSummary.totalItemsCount;
+
   const subtotal = useMemo(() => {
-    return lineItems.reduce((acc, curr) => acc + curr.qty * curr.price, 0);
-  }, [lineItems]);
+    const singleSub = lineItems.reduce((acc, curr) => acc + curr.qty * curr.price, 0);
+    return singleSub + slotsSubtotal;
+  }, [lineItems, slotsSubtotal]);
 
   const discountAmount = useMemo(() => {
     const val = parseFloat(discount) || 0;
@@ -255,8 +275,9 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   }, [subtotal, discountAmount]);
 
   const totalItemsCount = useMemo(() => {
-    return lineItems.reduce((acc, curr) => acc + curr.qty, 0);
-  }, [lineItems]);
+    const singleCount = lineItems.reduce((acc, curr) => acc + curr.qty, 0);
+    return singleCount + slotsItemsCount;
+  }, [lineItems, slotsItemsCount]);
 
   // Fetch delivery partners when in order mode or billing mode (optional delivery partner for quick billing drafts)
   useEffect(() => {
@@ -667,20 +688,66 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     setIsSaving(true);
 
     try {
-      const itemsPayload = lineItems.map(item => ({
-        product_id: Number(item.id),
-        quantity: item.qty,
-      }));
+      const cleanAddress = deliveryAddress.trim() || selectedCustomer?.address || 'Counter Sale / Stalls';
+      const cleanDate = deliveryDate ? deliveryDate.trim() : null;
 
-      const createdOrder = await orderService.createOrder({
-        customer_id: selectedCustomer ? selectedCustomer.id : null,
-        delivery_partner_id: selectedPartnerId,
-        delivery_address: deliveryAddress.trim() || selectedCustomer?.address || 'Counter Sale / Stalls',
-        notes: orderNotes.trim(),
-        items: itemsPayload,
-        scheduled_delivery_date: deliveryDate ? deliveryDate.trim() : null,
-        scheduled_delivery_time: deliveryTime ? (deliveryTime.trim().length === 5 ? `${deliveryTime.trim()}:00` : deliveryTime.trim()) : null,
-      });
+      let createdOrder: any = null;
+
+      if (multiSlots.length > 0) {
+        // Create an order for each slot that has items
+        const validSlots = multiSlots.filter(s => s.items.length > 0);
+        for (const slot of validSlots) {
+          const slotPayload = slot.items.map(it => ({
+            product_id: Number(it.productId),
+            quantity: it.qty,
+          }));
+          const slotTimeFormatted = slot.deliveryTime
+            ? (slot.deliveryTime.trim().length === 5 ? `${slot.deliveryTime.trim()}:00` : slot.deliveryTime.trim())
+            : null;
+
+          createdOrder = await orderService.createOrder({
+            customer_id: selectedCustomer ? selectedCustomer.id : null,
+            delivery_partner_id: selectedPartnerId,
+            delivery_address: cleanAddress,
+            notes: (orderNotes.trim() ? `${orderNotes.trim()} | ` : '') + `Slot at ${formatTime12H(slot.deliveryTime)}`,
+            items: slotPayload,
+            scheduled_delivery_date: cleanDate,
+            scheduled_delivery_time: slotTimeFormatted,
+          });
+        }
+
+        // Also create base order if standard lineItems were added
+        if (lineItems.length > 0) {
+          const itemsPayload = lineItems.map(item => ({
+            product_id: Number(item.id),
+            quantity: item.qty,
+          }));
+          createdOrder = await orderService.createOrder({
+            customer_id: selectedCustomer ? selectedCustomer.id : null,
+            delivery_partner_id: selectedPartnerId,
+            delivery_address: cleanAddress,
+            notes: orderNotes.trim(),
+            items: itemsPayload,
+            scheduled_delivery_date: cleanDate,
+            scheduled_delivery_time: deliveryTime ? (deliveryTime.trim().length === 5 ? `${deliveryTime.trim()}:00` : deliveryTime.trim()) : null,
+          });
+        }
+      } else {
+        const itemsPayload = lineItems.map(item => ({
+          product_id: Number(item.id),
+          quantity: item.qty,
+        }));
+
+        createdOrder = await orderService.createOrder({
+          customer_id: selectedCustomer ? selectedCustomer.id : null,
+          delivery_partner_id: selectedPartnerId,
+          delivery_address: cleanAddress,
+          notes: orderNotes.trim(),
+          items: itemsPayload,
+          scheduled_delivery_date: cleanDate,
+          scheduled_delivery_time: deliveryTime ? (deliveryTime.trim().length === 5 ? `${deliveryTime.trim()}:00` : deliveryTime.trim()) : null,
+        });
+      }
 
       // Reset form
       handleClearCart();
@@ -729,12 +796,27 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     setIsSaving(true);
 
     try {
-      const itemsPayload = lineItems.map(item => ({
+      const baseItemsPayload = lineItems.map(item => ({
         product_id: Number(item.id) || null,
         product_name: item.name,
         quantity: item.qty,
         unit_price: item.price,
       }));
+
+      // Combine with multi-slot items if added
+      const slotItemsPayload: typeof baseItemsPayload = [];
+      multiSlots.forEach(slot => {
+        slot.items.forEach(it => {
+          slotItemsPayload.push({
+            product_id: Number(it.productId) || null,
+            product_name: `${it.name} (${formatTime12H(slot.deliveryTime)})`,
+            quantity: it.qty,
+            unit_price: it.price,
+          });
+        });
+      });
+
+      const itemsPayload = [...baseItemsPayload, ...slotItemsPayload];
 
       const trimmedDueDate = dueDate.trim();
       if (trimmedDueDate && !isValidDateFormat(trimmedDueDate)) {
@@ -798,18 +880,20 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   const handleSaveBill = () => {
     if (isSaving) return;
 
-    if (lineItems.length === 0) {
+    const totalSlotItems = multiSlots.reduce((sum, s) => sum + s.items.length, 0);
+    if (lineItems.length === 0 && totalSlotItems === 0) {
       Toast.show({
         type: 'error',
         text1: isOrderMode ? 'Empty Order' : 'Empty Bill',
-        text2: `Please add at least 1 product to the ${isOrderMode ? 'order' : 'bill'}!`,
+        text2: `Please add at least 1 product or slot delivery to the ${isOrderMode ? 'order' : 'bill'}!`,
       });
       return;
     }
 
     // Verify all line items have a valid quantity greater than zero
     const hasZeroOrInvalidQty = lineItems.some(it => it.qty <= 0);
-    if (hasZeroOrInvalidQty) {
+    const hasZeroSlotQty = multiSlots.some(s => s.items.some(it => it.qty <= 0));
+    if (hasZeroOrInvalidQty || hasZeroSlotQty) {
       Toast.show({
         type: 'error',
         text1: 'Invalid Quantity',
@@ -992,6 +1076,66 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               </TouchableOpacity>
             )}
           </View>
+
+          {/* Delivery Scheduling Options for Customer */}
+          {selectedCustomer && (
+            <View style={styles.schedulingOptionsContainer}>
+              <View style={styles.schedulingOptionsHeader}>
+                <Ionicons name="calendar-outline" size={15} color="#8C331A" style={{ marginRight: 6 }} />
+                <Text style={styles.schedulingOptionsTitle}>Delivery Options for {selectedCustomer.name}</Text>
+              </View>
+
+              <View style={styles.schedulingButtonsRow}>
+                <TouchableOpacity
+                  style={styles.scheduleOptionCard}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    navigation.navigate('CreateEditDailySchedule', {
+                      customer: selectedCustomer,
+                      customerId: selectedCustomer.id,
+                    });
+                  }}
+                >
+                  <View style={styles.scheduleOptionIconWrap}>
+                    <Ionicons name="repeat" size={18} color="#8C331A" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.scheduleOptionName}>Daily Recurring Schedule</Text>
+                    <Text style={styles.scheduleOptionDesc}>Multi-slot repeating daily delivery plan</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={14} color="#8C331A" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.scheduleOptionCard, { marginTop: 6 }]}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    // Activate one-time delivery parameters
+                    if (!selectedPartnerId && partners.length > 0) {
+                      setSelectedPartnerId(partners[0].id);
+                    }
+                    if (selectedCustomer.address && !deliveryAddress) {
+                      setDeliveryAddress(selectedCustomer.address);
+                    }
+                    Toast.show({
+                      type: 'info',
+                      text1: 'One-Time Delivery Mode',
+                      text2: 'Select delivery date, time and products below.',
+                    });
+                  }}
+                >
+                  <View style={[styles.scheduleOptionIconWrap, { backgroundColor: '#F0FDF4' }]}>
+                    <Ionicons name="flash-outline" size={18} color="#16A34A" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.scheduleOptionName}>One-Time Delivery</Text>
+                    <Text style={styles.scheduleOptionDesc}>Specific date & time order without changing schedule</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={14} color="#16A34A" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* SECTION 2: DELIVERY PARTNER SELECTION (OPTIONAL FOR BOTH ORDER AND QUICK BILLING DRAFT) */}
@@ -1289,6 +1433,32 @@ export default function QuickBillingScreen({ route, navigation }: any) {
               ))}
             </View>
           )}
+
+          {/* SCHEDULED DELIVERY SLOTS (SHARED DeliverySlotEditor) */}
+          <View style={styles.slotsSectionContainer}>
+            <View style={styles.slotsSectionHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="time-outline" size={16} color="#8C331A" style={{ marginRight: 6 }} />
+                <Text style={styles.slotsSectionTitle}>Scheduled Delivery Slots</Text>
+                {multiSlots.length > 0 && (
+                  <View style={styles.slotsCountBadge}>
+                    <Text style={styles.slotsCountBadgeText}>{multiSlots.length}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            <DeliverySlotEditor
+              slots={multiSlots}
+              onChangeSlots={setMultiSlots}
+              catalogProducts={catalogProducts.length > 0 ? catalogProducts : (products as any)}
+              customUnitPrices={customUnitPrices}
+              discountRupees={discount}
+              onChangeDiscountRupees={setDiscount}
+              showConsolidatedSummary={multiSlots.length > 0}
+              showDiscountInput={false}
+            />
+          </View>
 
           <View style={styles.dottedDivider} />
 
@@ -1977,6 +2147,53 @@ const styles = StyleSheet.create({
   billItemsList: {
     marginTop: 4,
   },
+  schedulingOptionsContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3EFEA',
+  },
+  schedulingOptionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  schedulingOptionsTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#8C331A',
+  },
+  schedulingButtonsRow: {
+    flexDirection: 'column',
+  },
+  scheduleOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FAF8F5',
+    borderWidth: 1,
+    borderColor: '#EFEAE4',
+    borderRadius: 8,
+    padding: 10,
+  },
+  scheduleOptionIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3EFEA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  scheduleOptionName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+  scheduleOptionDesc: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 1,
+  },
   billItemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2607,6 +2824,160 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   /* Draft Options Styles */
+  /* Multi-Slot Additive Styles */
+  slotsSectionContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3EFEA',
+  },
+  slotsSectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  slotsSectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#8C331A',
+  },
+  slotsCountBadge: {
+    backgroundColor: '#8C331A',
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    marginLeft: 6,
+  },
+  slotsCountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  addSlotBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FAF8F5',
+    borderWidth: 1,
+    borderColor: '#EFEAE4',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  addSlotBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#8C331A',
+  },
+  slotsListContainer: {
+    marginTop: 4,
+  },
+  slotCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 8,
+  },
+  slotCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  slotNumberBadge: {
+    backgroundColor: '#F3EFEA',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  slotNumberText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8C331A',
+  },
+  slotSubtotalText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111827',
+    marginRight: 8,
+  },
+  removeSlotBtn: {
+    padding: 2,
+  },
+  slotItemsContainer: {
+    marginTop: 4,
+  },
+  emptySlotAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FAF8F5',
+    borderWidth: 1,
+    borderColor: '#EFEAE4',
+    borderStyle: 'dashed',
+    borderRadius: 6,
+    paddingVertical: 8,
+  },
+  emptySlotAddText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8C331A',
+  },
+  slotProductRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F9FAFB',
+  },
+  slotProductName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  slotProductPrice: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  slotQtyControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  slotQtyBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#F3EFEA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slotQtyValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111827',
+    marginHorizontal: 8,
+    minWidth: 16,
+    textAlign: 'center',
+  },
+  slotModifyProductsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    paddingVertical: 2,
+  },
+  slotModifyProductsText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#8C331A',
+  },
   draftOptionsSection: {
     marginTop: 4,
   },

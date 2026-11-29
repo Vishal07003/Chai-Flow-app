@@ -11,6 +11,8 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import TimePickerModal from './TimePickerModal';
 
+import { formatTime } from '../../utils/helpers';
+
 export interface AppTimePickerProps {
   label?: string;
   value?: string; // Expects "HH:MM" or "HH:MM:SS" (24-hour format)
@@ -29,15 +31,7 @@ export interface AppTimePickerProps {
  * Converts 24-hour "HH:MM" or "HH:MM:SS" string to 12-hour "hh:mm AM/PM"
  */
 export function format24To12(time24?: string): string {
-  if (!time24) return '';
-  const parts = time24.split(':');
-  if (parts.length < 2) return time24;
-  let h = parseInt(parts[0], 10);
-  const m = parts[1].padStart(2, '0');
-  if (isNaN(h)) return time24;
-  const period = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${String(h12).padStart(2, '0')}:${m} ${period}`;
+  return formatTime(time24);
 }
 
 export const AppTimePicker: React.FC<AppTimePickerProps> = ({

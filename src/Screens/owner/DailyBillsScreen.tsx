@@ -21,6 +21,7 @@ import orderService, {
   BackendOrder,
 } from '../../services/order.service';
 import AppToast from '../../utils/toast';
+import { formatTime } from '../../utils/helpers';
 import { colors } from '../../theme';
 
 interface DailyBillsScreenProps {
@@ -484,7 +485,8 @@ export default function DailyBillsScreen({ navigation }: DailyBillsScreenProps) 
                       return sum + price * qty;
                     }, 0);
 
-                    const timeStr = order.scheduled_delivery_time || order.delivery_time || (order.created_at ? order.created_at.substring(11, 16) : 'Delivered');
+                    const rawTime = order.scheduled_delivery_time || order.delivery_time || (order.created_at ? order.created_at.substring(11, 16) : '');
+                    const timeStr = rawTime ? formatTime(rawTime) : 'Delivered';
                     const dateStr = order.scheduled_delivery_date || order.delivery_date || (order.created_at ? order.created_at.substring(0, 10) : '');
 
                     return (
@@ -620,7 +622,7 @@ export default function DailyBillsScreen({ navigation }: DailyBillsScreenProps) 
                         .join(', ')
                       : 'Everyday (All 7 Days)';
 
-                    const timeDisplay = sched.delivery_time ? sched.delivery_time.substring(0, 5) : '10:00';
+                    const timeDisplay = sched.delivery_time ? formatTime(sched.delivery_time) : '10:00 AM';
 
                     // Calculate estimated daily total
                     const estimatedDailyTotal = (sched.items || []).reduce((sum, item) => {
