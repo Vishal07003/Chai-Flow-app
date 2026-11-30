@@ -318,7 +318,7 @@ export default function DashboardScreen() {
 
       <TouchableOpacity
         style={styles.fab}
-        onPress={() => navigation.navigate('QuickBilling')}
+        onPress={() => navigation.navigate('NewOrder')}
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel={t('newOrder.button')}

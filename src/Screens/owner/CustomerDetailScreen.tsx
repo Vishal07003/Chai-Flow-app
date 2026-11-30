@@ -291,7 +291,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
               icon: 'add',
               label: t('cust.newOrder'),
               onPress: () =>
-                navigation.navigate('QuickBilling', { customer, customerId }),
+                navigation.navigate('NewOrder', { customer }),
             },
           ].map(a => (
             <TouchableOpacity

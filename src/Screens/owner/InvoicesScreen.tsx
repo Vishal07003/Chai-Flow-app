@@ -318,7 +318,7 @@ export default function InvoicesScreen({ navigation }: any) {
                     <TouchableOpacity
                       activeOpacity={0.85}
                       style={styles.createNewBtn}
-                      onPress={() => navigation.navigate('CreateInvoice')}
+                      onPress={() => navigation.navigate('NewOrder')}
                     >
                       <Icon name="add-circle" size={18} color="#0E6B2C" />
                       <Text style={styles.createNewBtnText}>New Order</Text>

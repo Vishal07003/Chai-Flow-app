@@ -1,706 +1,299 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  TouchableOpacity,
   FlatList,
-  RefreshControl,
+  TouchableOpacity,
   ActivityIndicator,
+  RefreshControl,
+  StyleSheet,
 } from 'react-native';
-import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Text } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import { EmptyState } from '../../components/common';
-import orderService, { BackendOrder } from '../../services/order.service';
-import { useApp } from '../../context/AppContext';
-import { formatTime } from '../../utils/helpers';
-import { colors, typography, radius, spacing, shadows } from '../../theme';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import StatusBadge from '../../components/common/StatusBadge';
+import { customerName, itemsSummary } from '../../components/delivery/StopCard';
+import deliveryService, {
+  BackendDelivery,
+} from '../../services/delivery.service';
+import { useT } from '../../i18n/LanguageContext';
+import { AppToast } from '../../utils/toast';
+import { colors } from '../../theme';
 
-type StatusFilter = 'ALL' | 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'DELIVERED';
+type Tab = 'today' | 'upcoming' | 'done';
 
-const FILTER_TABS: { key: StatusFilter; label: string }[] = [
-  { key: 'ALL', label: 'All' },
-  { key: 'PENDING', label: 'Pending' },
-  { key: 'ASSIGNED', label: 'Assigned' },
-  { key: 'IN_PROGRESS', label: 'In Progress' },
-  { key: 'DELIVERED', label: 'Delivered' },
-];
+const isoToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
-type DateFilter = 'all' | 'today' | 'yesterday';
+/** The day an order is for: its scheduled date, else the day it was placed. */
+export const orderDay = (d: BackendDelivery) =>
+  d.order_details?.scheduled_delivery_date ||
+  d.order_details?.created_at?.slice(0, 10) ||
+  '';
 
-export default function OrdersScreen({ navigation }: any) {
-  const { refreshBackendData } = useApp();
+/** Order status as the owner thinks of it: a cancelled order wins over its delivery status. */
+export const ownerStatus = (d: BackendDelivery) =>
+  d.order_details?.status === 'cancelled' ? 'cancelled' : d.status;
 
-  const [orders, setOrders] = useState<BackendOrder[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+const isFinished = (d: BackendDelivery) =>
+  ['delivered', 'failed', 'cancelled'].includes(ownerStatus(d));
 
-  // Fetch all orders from backend
-  const fetchOrders = useCallback(async () => {
+// Today's list order: needs a partner -> waiting -> on the way -> finished.
+const rank = (d: BackendDelivery) =>
+  isFinished(d)
+    ? 3
+    : !d.driver
+    ? 0
+    : d.status === 'picked_up' || d.status === 'on_the_way'
+    ? 2
+    : 1;
+
+/** Owner orders: Today / Upcoming / Done. Orders without a delivery partner come first. */
+export default function OrdersScreen() {
+  const navigation = useNavigation<any>();
+  const { t, pick, lang } = useT();
+  const [tab, setTab] = useState<Tab>('today');
+  const [deliveries, setDeliveries] = useState<BackendDelivery[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
     try {
-      const data = await orderService.getOrders();
-      setOrders(data || []);
+      const res = await deliveryService.getDeliveries();
+      setDeliveries(Array.isArray(res) ? res : res.results || []);
     } catch (err: any) {
-      console.log('Error fetching orders:', err);
+      AppToast.error('', err?.message || t('home.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
-  // Focus listener to refresh when returning to Orders tab
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
-      fetchOrders();
-    });
-    return unsubscribe;
-  }, [navigation, fetchOrders]);
+  const { rows, todayCount } = useMemo(() => {
+    const today = isoToday();
+    const todays = deliveries.filter(d => orderDay(d) === today);
+    let list: BackendDelivery[];
+    if (tab === 'today') list = [...todays].sort((a, b) => rank(a) - rank(b));
+    else if (tab === 'upcoming')
+      list = deliveries
+        .filter(d => orderDay(d) > today && !isFinished(d))
+        .sort((a, b) => orderDay(a).localeCompare(orderDay(b)));
+    else
+      list = deliveries
+        .filter(d => isFinished(d))
+        .sort((a, b) =>
+          (b.delivered_time || b.updated_at).localeCompare(
+            a.delivered_time || a.updated_at,
+          ),
+        )
+        .slice(0, 100);
+    return { rows: list, todayCount: todays.length };
+  }, [deliveries, tab]);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    fetchOrders();
-    refreshBackendData();
-  }, [fetchOrders, refreshBackendData]);
-
-  // Helper date matching
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
-  const yesterdayStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return d.toISOString().split('T')[0];
-  }, []);
-
-  // Filter and Search Logic
-  const filteredOrders = useMemo(() => {
-    return orders.filter(order => {
-      // 1. Date Filter
-      if (dateFilter === 'today') {
-        if (!order.created_at || !order.created_at.startsWith(todayStr)) return false;
-      } else if (dateFilter === 'yesterday') {
-        if (!order.created_at || !order.created_at.startsWith(yesterdayStr)) return false;
-      }
-
-      // 2. Status Filter
-      if (statusFilter === 'PENDING') {
-        const isPending = order.status === 'pending' && !order.delivery_partner_id;
-        if (!isPending) return false;
-      } else if (statusFilter === 'ASSIGNED') {
-        const isAssigned =
-          order.delivery_status === 'assigned' ||
-          (Boolean(order.delivery_partner_id) && order.status === 'pending');
-        if (!isAssigned) return false;
-      } else if (statusFilter === 'IN_PROGRESS') {
-        const inProgressStatuses = ['accepted', 'preparing', 'out_for_delivery', 'picked_up', 'on_the_way'];
-        const isInProgress =
-          inProgressStatuses.includes(order.status) ||
-          (order.delivery_status ? inProgressStatuses.includes(order.delivery_status) : false);
-        if (!isInProgress) return false;
-      } else if (statusFilter === 'DELIVERED') {
-        const isDelivered = order.status === 'delivered' || order.delivery_status === 'delivered';
-        if (!isDelivered) return false;
-      }
-
-      // 3. Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesId = `#${order.id}`.includes(query) || String(order.id).includes(query);
-        const matchesCustomer = (order.customer_name || '').toLowerCase().includes(query);
-        const matchesCompany = (order.company_name || '').toLowerCase().includes(query);
-        const matchesPartner = (order.delivery_partner_name || '').toLowerCase().includes(query);
-        const matchesProduct = (order.items || []).some(it =>
-          (it.product_details?.name || (it as any).product_name || '').toLowerCase().includes(query)
-        );
-
-        if (!matchesId && !matchesCustomer && !matchesCompany && !matchesPartner && !matchesProduct) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [orders, dateFilter, statusFilter, searchQuery, todayStr, yesterdayStr]);
-
-  // Order counts per status tab for badges
-  const statusCounts = useMemo(() => {
-    let pending = 0;
-    let assigned = 0;
-    let inProgress = 0;
-    let delivered = 0;
-
-    orders.forEach(o => {
-      // Date filter applies to badge count as well if not 'all'
-      if (dateFilter === 'today' && (!o.created_at || !o.created_at.startsWith(todayStr))) return;
-      if (dateFilter === 'yesterday' && (!o.created_at || !o.created_at.startsWith(yesterdayStr))) return;
-
-      if (o.status === 'pending' && !o.delivery_partner_id) {
-        pending++;
-      } else if (
-        o.delivery_status === 'assigned' ||
-        (Boolean(o.delivery_partner_id) && o.status === 'pending')
-      ) {
-        assigned++;
-      } else if (
-        ['accepted', 'preparing', 'out_for_delivery', 'picked_up', 'on_the_way'].includes(o.status) ||
-        (o.delivery_status && ['accepted', 'picked_up', 'on_the_way'].includes(o.delivery_status))
-      ) {
-        inProgress++;
-      } else if (o.status === 'delivered' || o.delivery_status === 'delivered') {
-        delivered++;
-      }
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const dayLabel = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(locale, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
     });
 
-    return {
-      ALL: dateFilter === 'all' ? orders.length : orders.filter(o => {
-        if (dateFilter === 'today') return o.created_at?.startsWith(todayStr);
-        if (dateFilter === 'yesterday') return o.created_at?.startsWith(yesterdayStr);
-        return true;
-      }).length,
-      PENDING: pending,
-      ASSIGNED: assigned,
-      IN_PROGRESS: inProgress,
-      DELIVERED: delivered,
-    };
-  }, [orders, dateFilter, todayStr, yesterdayStr]);
-
-  // Helper for Status Badge Display
-  const getStatusBadge = (order: BackendOrder) => {
-    if (order.status === 'delivered' || order.delivery_status === 'delivered') {
-      return { label: 'Delivered', bg: '#ECFDF5', text: '#059669', border: '#A7F3D0', icon: 'checkmark-circle' };
-    }
-    if (order.status === 'cancelled') {
-      return { label: 'Cancelled', bg: '#FEF2F2', text: '#DC2626', border: '#FECACA', icon: 'close-circle' };
-    }
-    if (
-      ['out_for_delivery', 'picked_up', 'on_the_way'].includes(order.status) ||
-      (order.delivery_status && ['picked_up', 'on_the_way'].includes(order.delivery_status))
-    ) {
-      return { label: 'Out for Delivery', bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE', icon: 'bicycle' };
-    }
-    if (order.status === 'preparing' || order.status === 'accepted' || order.delivery_status === 'accepted') {
-      return { label: 'In Progress', bg: '#FDF4FF', text: '#9333EA', border: '#F5D0FE', icon: 'time' };
-    }
-    if (order.delivery_status === 'assigned' || (order.delivery_partner_id && order.status === 'pending')) {
-      return { label: 'Assigned', bg: '#FEF3C7', text: '#D97706', border: '#FDE68A', icon: 'person' };
-    }
-    return { label: 'Pending', bg: '#FFFBEB', text: '#B45309', border: '#FDE68A', icon: 'hourglass-outline' };
-  };
-
-  // Format Date and Time
-  const formatDateTime = (dateStr: string) => {
-    if (!dateStr) return '';
-    try {
-      const d = new Date(dateStr);
-      const today = new Date();
-      const isToday = d.toDateString() === today.toDateString();
-
-      const timeStr = formatTime(d);
-      if (isToday) {
-        return `Today, ${timeStr}`;
-      }
-      return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${timeStr}`;
-    } catch {
-      return dateStr;
-    }
-  };
-
-  // Compact Order Card Item
-  const renderOrderItem = ({ item }: { item: BackendOrder }) => {
-    const badge = getStatusBadge(item);
-    const customerTitle = item.customer_name || 'Walk-in Customer';
-    const companyTitle = item.company_name;
-    const partnerName = item.delivery_partner_name;
-    const totalAmount = parseFloat(item.total_amount || '0').toFixed(0);
-
-    // Products and quantities formatted string
-    const itemsSummary = (item.items || [])
-      .map(it => {
-        const pName = it.product_details?.name || (it as any).product_name || 'Item';
-        return `${it.quantity}x ${pName}`;
-      })
-      .join('  •  ');
-
+  const renderRow = ({ item }: { item: BackendDelivery }) => {
+    const partner = item.driver_details
+      ? `${item.driver_details.first_name || ''} ${
+          item.driver_details.last_name || ''
+        }`.trim() || item.driver_details.username
+      : null;
+    const finished = isFinished(item);
     return (
-      <View style={styles.orderCard}>
-        {/* Card Header: Order ID, Date/Time and Status Pill */}
-        <View style={styles.cardHeader}>
-          <View style={styles.orderIdGroup}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.orderIdText}>#{item.id}</Text>
-              {(item.scheduled_delivery_date || item.scheduled_delivery_time) && (
-                <View style={{ backgroundColor: '#E9EAEE', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
-                  <Text style={{ fontSize: 10, color: colors.primary, fontWeight: '700' }}>
-                    DAILY {item.scheduled_delivery_time ? formatTime(item.scheduled_delivery_time) : ''}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.dateTimeText}>
-              {item.scheduled_delivery_date
-                ? `Delivery: ${item.scheduled_delivery_date} ${item.scheduled_delivery_time ? formatTime(item.scheduled_delivery_time) : ''}`
-                : formatDateTime(item.created_at)}
-            </Text>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-            <Icon name={badge.icon as any} size={12} color={badge.text} style={{ marginRight: 4 }} />
-            <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
-          </View>
-        </View>
-
-        {/* Card Customer Info */}
-        <View style={styles.customerRow}>
-          <Icon name="person-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6 }} />
-          <Text style={styles.customerNameText} numberOfLines={1}>
-            {customerTitle}
-            {companyTitle ? ` (${companyTitle})` : ''}
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() =>
+          navigation.navigate('OrderDetails', {
+            delivery: item,
+            orderId: item.order,
+          })
+        }
+        activeOpacity={0.7}
+      >
+        <View style={styles.rowTop}>
+          <Text
+            style={[styles.name, finished && styles.muted]}
+            numberOfLines={1}
+          >
+            {customerName(item, t('common.customer'), pick)}
           </Text>
+          <StatusBadge status={ownerStatus(item)} />
         </View>
-
-        {/* Items Summary */}
-        <View style={styles.itemsSummaryBox}>
-          <Icon name="fast-food-outline" size={14} color={colors.primary} style={{ marginRight: 6, marginTop: 2 }} />
-          <Text style={styles.itemsSummaryText} numberOfLines={2}>
-            {itemsSummary || 'No items listed'}
+        <Text style={styles.items} numberOfLines={2}>
+          {itemsSummary(item, pick)}
+        </Text>
+        <View style={styles.metaRow}>
+          <Icon
+            name="bicycle-outline"
+            size={18}
+            color={partner ? colors.textSecondary : '#B45309'}
+          />
+          <Text
+            style={[styles.meta, !partner && !finished && styles.warn]}
+            numberOfLines={1}
+          >
+            {partner || t('orders.noPartner')}
           </Text>
-        </View>
-
-        {/* Card Footer: Delivery Partner, Amount and Details button */}
-        <View style={styles.cardFooter}>
-          <View style={styles.partnerInfoGroup}>
-            <Icon
-              name={partnerName ? 'bicycle-outline' : 'alert-circle-outline'}
-              size={14}
-              color={partnerName ? colors.textSecondary : colors.warning}
-              style={{ marginRight: 4 }}
-            />
-            <Text
-              style={[styles.partnerNameText, !partnerName && styles.partnerUnassignedText]}
-              numberOfLines={1}
-            >
-              {partnerName ? partnerName : 'Unassigned'}
+          {tab === 'upcoming' ? (
+            <Text style={styles.meta}>
+              · {t('orders.scheduled', { date: dayLabel(orderDay(item)) })}
             </Text>
-          </View>
-
-          <View style={styles.footerRight}>
-            <Text style={styles.amountText}>₹{totalAmount}</Text>
-            <TouchableOpacity
-              style={styles.detailsBtn}
-              onPress={() => navigation.navigate('OrderDetails', { orderId: item.id, order: item })}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.detailsBtnText}>Details</Text>
-              <Icon name="chevron-forward" size={13} color={colors.primary} />
-            </TouchableOpacity>
-          </View>
+          ) : null}
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* 1. Header Bar with Add Order Action */}
-      <View style={styles.topHeader}>
-        <View>
-          <Text style={styles.headerTitle}>Orders</Text>
-          <Text style={styles.headerSubtitle}>
-            {filteredOrders.length} order{filteredOrders.length === 1 ? '' : 's'}
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={styles.addOrderBtn}
-          onPress={() => navigation.navigate('QuickBilling', { mode: 'order' })}
-          activeOpacity={0.8}
-        >
-          <Icon name="add" size={18} color={colors.white} style={{ marginRight: 4 }} />
-          <Text style={styles.addOrderBtnText}>Add Order</Text>
-        </TouchableOpacity>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader
+        title={t('tab.orders')}
+        subtitle={t('orders.countToday', { n: todayCount })}
+      />
+
+      <View style={styles.tabs}>
+        {(['today', 'upcoming', 'done'] as Tab[]).map(k => (
+          <TouchableOpacity
+            key={k}
+            style={[styles.chip, tab === k && styles.chipOn]}
+            onPress={() => setTab(k)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: tab === k }}
+          >
+            <Text style={[styles.chipText, tab === k && styles.chipTextOn]}>
+              {t(`orders.${k}`)}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
-      {/* 2. Search Bar & Date Filter Row */}
-      <View style={styles.searchAndDateRow}>
-        <View style={styles.searchContainer}>
-          <Icon name="search-outline" size={17} color={colors.textMuted} style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search order #, customer, item..."
-            placeholderTextColor={colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            clearButtonMode="while-editing"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Icon name="close-circle" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Date Filter Pills */}
-        <View style={styles.datePillsRow}>
-          <TouchableOpacity
-            style={[styles.datePill, dateFilter === 'all' && styles.datePillActive]}
-            onPress={() => setDateFilter('all')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.datePillText, dateFilter === 'all' && styles.datePillTextActive]}>All Time</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.datePill, dateFilter === 'today' && styles.datePillActive]}
-            onPress={() => setDateFilter('today')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.datePillText, dateFilter === 'today' && styles.datePillTextActive]}>Today</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.datePill, dateFilter === 'yesterday' && styles.datePillActive]}
-            onPress={() => setDateFilter('yesterday')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.datePillText, dateFilter === 'yesterday' && styles.datePillTextActive]}>Yesterday</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 3. Five Status Filter Chips */}
-      <View style={styles.statusChipsContainer}>
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={FILTER_TABS}
-          keyExtractor={item => item.key}
-          contentContainerStyle={styles.statusChipsContent}
-          renderItem={({ item }) => {
-            const isActive = statusFilter === item.key;
-            const count = (statusCounts as any)[item.key] || 0;
-            return (
-              <TouchableOpacity
-                style={[styles.statusChip, isActive && styles.statusChipActive]}
-                onPress={() => setStatusFilter(item.key)}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.statusChipText, isActive && styles.statusChipTextActive]}>
-                  {item.label}
-                </Text>
-                <View style={[styles.statusChipBadge, isActive && styles.statusChipBadgeActive]}>
-                  <Text style={[styles.statusChipBadgeText, isActive && styles.statusChipBadgeTextActive]}>
-                    {count}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      </View>
-
-      {/* 4. Orders List or Empty State */}
       {loading ? (
-        <View style={styles.centeredLoading}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading orders...</Text>
-        </View>
+        <ActivityIndicator
+          style={styles.loader}
+          size="large"
+          color={colors.primary}
+        />
       ) : (
         <FlatList
-          data={filteredOrders}
-          keyExtractor={item => String(item.id)}
-          renderItem={renderOrderItem}
-          contentContainerStyle={[
-            styles.listContent,
-            filteredOrders.length === 0 && { flex: 1, justifyContent: 'center' },
-          ]}
+          data={rows}
+          keyExtractor={d => String(d.id)}
+          renderItem={renderRow}
+          contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
           }
           ListEmptyComponent={
-            <EmptyState
-              icon="cart-outline"
-              title="No Orders Found"
-              subtitle={
-                searchQuery.trim()
-                  ? `No orders matching "${searchQuery}"`
-                  : `No ${statusFilter === 'ALL' ? '' : statusFilter.toLowerCase()} orders found.`
-              }
-            />
+            <View style={styles.empty}>
+              <Icon
+                name="file-tray-outline"
+                size={44}
+                color={colors.textMuted}
+              />
+              <Text style={styles.emptyText}>{t('orders.none')}</Text>
+            </View>
           }
         />
       )}
+
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => navigation.navigate('NewOrder')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+      >
+        <Icon name="add" size={24} color={colors.white} />
+        <Text style={styles.fabText}>{t('newOrder.button')}</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  topHeader: {
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 48 },
+  tabs: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.cardBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
-  headerTitle: {
-    ...typography.heading1,
-    color: colors.textPrimary,
-  },
-  headerSubtitle: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  addOrderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
-    borderRadius: radius.md,
-    ...shadows.sm,
-  },
-  addOrderBtnText: {
-    ...typography.badge,
-    color: colors.white,
-    fontWeight: '700',
-  },
-  searchAndDateRow: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.cardBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    height: 40,
-    marginBottom: spacing.xs,
-  },
-  searchIcon: {
-    marginRight: spacing.xs,
-  },
-  searchInput: {
-    flex: 1,
-    ...typography.body,
-    color: colors.textPrimary,
-    paddingVertical: 0,
-  },
-  datePillsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  datePill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.background,
-    marginRight: spacing.xs,
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  datePillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  chipOn: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
   },
-  datePillText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  datePillTextActive: {
-    color: colors.white,
-    fontWeight: '700',
-  },
-  statusChipsContainer: {
-    backgroundColor: colors.cardBackground,
-    borderBottomWidth: 1,
+  chipText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
+  chipTextOn: { color: colors.white },
+  listContent: { paddingBottom: 112 },
+  row: {
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  statusChipsContent: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { flex: 1, fontSize: 18, fontWeight: '600', color: colors.textPrimary },
+  muted: { color: colors.textSecondary },
+  items: {
+    marginTop: 4,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
-  statusChip: {
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  meta: { fontSize: 15, color: colors.textSecondary },
+  warn: { color: '#B45309', fontWeight: '600' },
+  empty: { alignItems: 'center', paddingVertical: 56, gap: 12 },
+  emptyText: { fontSize: 17, color: colors.textSecondary },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceContainerLow,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  statusChipActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: colors.primary,
-  },
-  statusChipText: {
-    ...typography.body,
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginRight: 6,
-  },
-  statusChipTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  statusChipBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: radius.full,
-    backgroundColor: colors.gray200,
-  },
-  statusChipBadgeActive: {
+    gap: 8,
     backgroundColor: colors.primary,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
-  statusChipBadgeText: {
-    fontSize: 10,
-    color: colors.textSecondary,
-  },
-  statusChipBadgeTextActive: {
-    color: colors.white,
-    fontWeight: '800',
-  },
-  centeredLoading: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: spacing.sm,
-    ...typography.body,
-    color: colors.textSecondary,
-  },
-  listContent: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  orderCard: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.sm,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.xs,
-  },
-  orderIdGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  orderIdText: {
-    ...typography.heading2,
-    color: colors.textPrimary,
-  },
-  dateTimeText: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  customerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-    marginBottom: spacing.xs,
-  },
-  customerNameText: {
-    ...typography.body,
-    color: colors.textPrimary,
-    fontWeight: '700',
-    flex: 1,
-  },
-  itemsSummaryBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.background,
-    padding: spacing.xs,
-    borderRadius: radius.sm,
-    marginBottom: spacing.sm,
-  },
-  itemsSummaryText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    flex: 1,
-    lineHeight: 18,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
-  },
-  partnerInfoGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  partnerNameText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  partnerUnassignedText: {
-    color: colors.warning,
-    fontStyle: 'italic',
-  },
-  footerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  amountText: {
-    ...typography.heading2,
-    color: colors.primary,
-    fontWeight: '800',
-  },
-  detailsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radius.md,
-  },
-  detailsBtnText: {
-    ...typography.caption,
-    color: colors.primary,
-    marginRight: 2,
-    fontWeight: '700',
-  },
+  fabText: { fontSize: 17, fontWeight: '700', color: colors.white },
 });

@@ -20,6 +20,10 @@ import {
 } from '../../services/customer.service';
 import { productService, BackendProduct } from '../../services/product.service';
 import { orderService } from '../../services/order.service';
+import deliveryService, {
+  DeliveryPartnerProfile,
+} from '../../services/delivery.service';
+import { useApp } from '../../context/AppContext';
 import offlineDeliveryService from '../../services/offlineDelivery.service';
 import { useT } from '../../i18n/LanguageContext';
 import { AppToast } from '../../utils/toast';
@@ -28,13 +32,27 @@ import { colors } from '../../theme';
 const rupees = (n: number) =>
   `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
+
 /**
- * Partner places an order for an existing customer, on the spot.
- * The backend assigns it to this partner and sets prices from the price list.
+ * New order for an existing customer (partner and owner).
+ * Partner: the backend assigns it to them. Owner: also picks who delivers and when.
+ * Prices always come from the server price list.
  */
-export default function NewOrderScreen({ navigation }: any) {
+export default function NewOrderScreen({ navigation, route }: any) {
   const { t, pick } = useT();
-  const [customer, setCustomer] = useState<CustomerContact | null>(null);
+  const { userRole } = useApp();
+  const isOwner = userRole === 'ADMIN';
+  // Started from a customer page: skip straight to choosing items.
+  const [customer, setCustomer] = useState<CustomerContact | null>(
+    route?.params?.customer ?? null,
+  );
+  const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
+  const [partnerId, setPartnerId] = useState<number | null>(null);
+  const [day, setDay] = useState<'today' | 'tomorrow'>('today');
   const [query, setQuery] = useState('');
   const [customers, setCustomers] = useState<CustomerContact[]>([]);
   const [searching, setSearching] = useState(true);
@@ -58,6 +76,18 @@ export default function NewOrderScreen({ navigation }: any) {
       clearTimeout(timer);
     };
   }, [query]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    deliveryService
+      .getDeliveryPartners()
+      .then(list =>
+        setPartners(
+          (Array.isArray(list) ? list : []).filter(p => p.is_active !== false),
+        ),
+      )
+      .catch(() => setPartners([]));
+  }, [isOwner]);
 
   useEffect(() => {
     productService
@@ -86,6 +116,15 @@ export default function NewOrderScreen({ navigation }: any) {
         customer_id: customer.id,
         delivery_address: customer.address || '',
         items: lines.map(p => ({ product_id: p.id, quantity: qty[p.id] })),
+        ...(isOwner
+          ? {
+              delivery_partner_id: partnerId,
+              scheduled_delivery_date:
+                day === 'tomorrow'
+                  ? isoDate(new Date(Date.now() + 86400000))
+                  : null,
+            }
+          : {}),
       });
       AppToast.success(t('newOrder.placed'));
       navigation.goBack();
@@ -192,14 +231,80 @@ export default function NewOrderScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.headingRow}>
-            <Text style={styles.heading}>{t('newOrder.pickItems')}</Text>
-          </View>
+          {!isOwner ? (
+            <View style={styles.headingRow}>
+              <Text style={styles.heading}>{t('newOrder.pickItems')}</Text>
+            </View>
+          ) : null}
 
           <FlatList
             data={products}
             keyExtractor={p => String(p.id)}
             contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              isOwner ? (
+                <View style={styles.ownerOptions}>
+                  <Text style={styles.optionLabel}>
+                    {t('orders.pickPartner')}
+                  </Text>
+                  <View style={styles.chips}>
+                    {[
+                      {
+                        id: null as number | null,
+                        name: t('orders.decideLater'),
+                      },
+                      ...partners,
+                    ].map(p => (
+                      <TouchableOpacity
+                        key={String(p.id)}
+                        style={[
+                          styles.chip,
+                          partnerId === p.id && styles.chipOn,
+                        ]}
+                        onPress={() => setPartnerId(p.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: partnerId === p.id }}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            partnerId === p.id && styles.chipTextOn,
+                          ]}
+                        >
+                          {p.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <Text style={styles.optionLabel}>{t('orders.when')}</Text>
+                  <View style={styles.chips}>
+                    {(['today', 'tomorrow'] as const).map(d => (
+                      <TouchableOpacity
+                        key={d}
+                        style={[styles.chip, day === d && styles.chipOn]}
+                        onPress={() => setDay(d)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: day === d }}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            day === d && styles.chipTextOn,
+                          ]}
+                        >
+                          {d === 'today'
+                            ? t('orders.today')
+                            : t('orders.tomorrow')}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <Text style={[styles.optionLabel, styles.optionGap]}>
+                    {t('newOrder.pickItems')}
+                  </Text>
+                </View>
+              ) : null
+            }
             ListEmptyComponent={
               <ActivityIndicator style={styles.loader} color={colors.primary} />
             }
@@ -277,6 +382,30 @@ export default function NewOrderScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  ownerOptions: { paddingHorizontal: 20, paddingTop: 8 },
+  optionLabel: {
+    marginTop: 12,
+    marginBottom: 8,
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  optionGap: { marginTop: 20, fontSize: 20, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipOn: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
+  },
+  chipText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
+  chipTextOn: { color: colors.white },
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.white },
   loader: { marginTop: 32 },

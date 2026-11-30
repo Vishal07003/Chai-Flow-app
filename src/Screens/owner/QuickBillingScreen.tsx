@@ -762,7 +762,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         if (routeCustomer || initialCustomerId) {
           navigation.goBack();
         } else {
-          navigation.navigate('Orders');
+          navigation.navigate('MainTabs', { screen: 'Orders' });
         }
       }, 500);
     } catch (err: any) {
@@ -989,7 +989,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         <TouchableOpacity
           activeOpacity={0.85}
           style={styles.historyBtn}
-          onPress={() => navigation.navigate('Orders')}
+          onPress={() => navigation.navigate('MainTabs', { screen: 'Orders' })}
         >
           <Icon
             name="receipt-outline"

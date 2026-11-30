@@ -227,7 +227,7 @@ export default function NotificationsScreen() {
       if (orderId) {
         navigation.navigate('OrderDetails', { orderId });
       } else {
-        navigation.navigate('Orders');
+        navigation.navigate('MainTabs', { screen: 'Orders' });
       }
     } else if (notifType === 'invoice_generated' && item.data?.invoice_id) {
       navigation.navigate('InvoiceDetail', { invoiceId: item.data.invoice_id });

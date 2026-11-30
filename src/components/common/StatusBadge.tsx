@@ -1,8 +1,5 @@
 import React from 'react';
-import {
-  View,
-  StyleSheet,
-} from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Text } from './AppText';
 import Icon from './Icon';
 import { useT } from '../../i18n/LanguageContext';
@@ -13,7 +10,8 @@ export type StatusKind =
   | 'picked_up'
   | 'on_the_way'
   | 'delivered'
-  | 'failed';
+  | 'failed'
+  | 'cancelled';
 
 /**
  * One look per status: icon + colour + word, so a status is recognisable without reading.
@@ -53,6 +51,12 @@ export const STATUS_LOOK: Record<
     bg: '#FEE2E2',
     label: 'status.failed',
   },
+  cancelled: {
+    icon: 'close',
+    color: '#4B5563',
+    bg: '#F3F4F6',
+    label: 'status.cancelled',
+  },
 };
 
 /** Map any backend delivery/order status to one of the five looks. */
@@ -61,7 +65,8 @@ export function statusKind(status?: string): StatusKind {
   if (s === 'picked_up') return 'picked_up';
   if (s === 'on_the_way') return 'on_the_way';
   if (s === 'delivered') return 'delivered';
-  if (s === 'failed' || s === 'cancelled') return 'failed';
+  if (s === 'failed') return 'failed';
+  if (s === 'cancelled') return 'cancelled';
   return 'pending'; // assigned, accepted, pending
 }
 

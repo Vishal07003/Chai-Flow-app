@@ -1,794 +1,462 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  StyleSheet,
   View,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
-import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import orderService, { BackendOrder } from '../../services/order.service';
-import deliveryService, { BackendDelivery } from '../../services/delivery.service';
-import billingService, { BackendInvoice } from '../../services/billing.service';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import AppToast from '../../utils/toast';
-import { formatDateTime } from '../../utils/helpers';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import StatusBadge from '../../components/common/StatusBadge';
+import ProductThumb from '../../components/common/ProductThumb';
+import Sheet from '../../components/common/Sheet';
+import { appAlert } from '../../components/common/Dialog';
+import {
+  customerName,
+  deliveryAddress,
+  productLabel,
+} from '../../components/delivery/StopCard';
+import { ownerStatus } from './OrdersScreen';
+import deliveryService, {
+  BackendDelivery,
+  DeliveryPartnerProfile,
+} from '../../services/delivery.service';
+import { orderService } from '../../services/order.service';
+import { useT } from '../../i18n/LanguageContext';
+import { AppToast } from '../../utils/toast';
+import { rupees } from '../../utils/money';
+import { callPhone } from '../../utils/contact';
 import { colors } from '../../theme';
 
+/** Owner view of one order: who it's for, what's in it, who delivers it (assign/change), cancel. */
 export default function OrderDetailsScreen({ route, navigation }: any) {
-  const initialOrder: BackendOrder | undefined = route.params?.order;
-  const orderId = route.params?.orderId || initialOrder?.id;
+  const { t, pick } = useT();
+  const orderId: number | undefined =
+    route.params?.orderId ?? route.params?.delivery?.order;
+  const [delivery, setDelivery] = useState<BackendDelivery | null>(
+    route.params?.delivery ?? null,
+  );
+  const [loading, setLoading] = useState(!route.params?.delivery);
+  const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const [order, setOrder] = useState<BackendOrder | null>(initialOrder || null);
-  const [delivery, setDelivery] = useState<BackendDelivery | null>(null);
-  const [existingInvoice, setExistingInvoice] = useState<BackendInvoice | null>(null);
-  const [loading, setLoading] = useState<boolean>(!initialOrder);
-  const [approving, setApproving] = useState<boolean>(false);
-
-  // Centralized Confirm Dialog
-  const [confirmDialogConfig, setConfirmDialogConfig] = useState<{
-    visible: boolean;
-    title: string;
-    description?: string;
-    confirmLabel?: string;
-    cancelLabel?: string;
-    type?: 'danger' | 'warning' | 'info' | 'success';
-    icon?: string;
-    onConfirm: () => void;
-  }>({
-    visible: false,
-    title: '',
-    onConfirm: () => {},
-  });
-
-  const loadOrderAndDelivery = useCallback(async () => {
-    if (!orderId) return;
+  const load = useCallback(async () => {
+    if (orderId == null) {
+      setLoading(false);
+      return;
+    }
     try {
-      const [orderRes, deliveriesRes] = await Promise.all([
-        orderService.getOrderById(orderId),
-        deliveryService.getDeliveries({ order: orderId }).catch(() => []),
-      ]);
-
-      if (orderRes) {
-        setOrder(orderRes);
-        // If order has an invoice number, fetch invoice details for direct display & navigation
-        if (orderRes.has_invoice || orderRes.invoice_number) {
-          billingService
-            .getInvoices()
-            .then(invs => {
-              const matched = invs.find(
-                inv =>
-                  (orderRes.invoice_number && inv.invoice_number === orderRes.invoice_number) ||
-                  (inv.notes && inv.notes.includes(String(orderRes.id)))
-              );
-              if (matched) setExistingInvoice(matched);
-            })
-            .catch(() => {});
-        }
-      }
-      if (deliveriesRes) {
-        const dList: BackendDelivery[] = Array.isArray(deliveriesRes)
-          ? deliveriesRes
-          : 'results' in deliveriesRes
-          ? (deliveriesRes as any).results
-          : [];
-        if (dList.length > 0) {
-          setDelivery(dList[0]);
-        }
-      }
+      // The delivery carries the order, its items and the assigned partner.
+      const res = await deliveryService.getDeliveries({ order: orderId });
+      const list = Array.isArray(res) ? res : res.results || [];
+      if (list[0]) setDelivery(list[0]);
     } catch (err: any) {
-      console.log('Error loading order details:', err);
-      AppToast.error('Error', err?.message || 'Failed to load order details.');
+      AppToast.error('', err?.message || t('home.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   useEffect(() => {
-    loadOrderAndDelivery();
-    const unsubscribe = navigation.addListener?.('focus', () => {
-      loadOrderAndDelivery();
-    });
-    return unsubscribe;
-  }, [navigation, loadOrderAndDelivery]);
+    load();
+  }, [load]);
 
-  // Cancel Order
-  const handleCancelOrder = () => {
-    if (!order) return;
-    setConfirmDialogConfig({
-      visible: true,
-      title: 'Cancel Order?',
-      description: `Are you sure you want to cancel Order #${order.id}? This action cannot be reversed.`,
-      confirmLabel: 'Cancel Order',
-      cancelLabel: 'Keep Order',
-      type: 'danger',
-      icon: 'close-circle-outline',
-      onConfirm: async () => {
-        try {
-          await orderService.updateOrderStatus(order.id, 'cancelled');
-          AppToast.info('Order Cancelled', `Order #${order.id} has been cancelled.`);
-          loadOrderAndDelivery();
-        } catch (err: any) {
-          AppToast.error('Cancellation Failed', err?.message || 'Could not cancel order.');
-        } finally {
-          setConfirmDialogConfig(prev => ({ ...prev, visible: false }));
-        }
-      },
-    });
-  };
-
-  // Owner Review & Approval of Submitted Delivery Quantities
-  const handleApproveDeliveredQuantities = () => {
-    if (!order) return;
-    setConfirmDialogConfig({
-      visible: true,
-      title: 'Approve Delivered Quantities?',
-      description: `Confirm and approve the delivered quantities for Order #${order.id}? This will mark the order as delivered and make it ready for billing.`,
-      confirmLabel: 'Approve Quantities',
-      cancelLabel: 'Cancel',
-      type: 'success',
-      icon: 'checkmark-circle-outline',
-      onConfirm: async () => {
-        try {
-          setApproving(true);
-          await orderService.updateOrderStatus(order.id, 'delivered');
-          AppToast.success('Order Approved', `Order #${order.id} is approved and marked as Delivered.`);
-          loadOrderAndDelivery();
-        } catch (err: any) {
-          AppToast.error('Approval Failed', err?.message || 'Could not approve order.');
-        } finally {
-          setApproving(false);
-          setConfirmDialogConfig(prev => ({ ...prev, visible: false }));
-        }
-      },
-    });
-  };
-
-  // Status Badge Metadata
-  const getStatusBadge = (st: string) => {
-    switch (st) {
-      case 'delivered':
-        return { label: 'Delivered', bg: '#ECFDF5', text: '#059669', border: '#A7F3D0' };
-      case 'cancelled':
-        return { label: 'Cancelled', bg: '#FEF2F2', text: '#DC2626', border: '#FECACA' };
-      case 'out_for_delivery':
-      case 'on_the_way':
-      case 'picked_up':
-        return { label: 'Out for Delivery', bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE' };
-      case 'preparing':
-      case 'accepted':
-        return { label: 'In Progress', bg: '#FDF4FF', text: '#9333EA', border: '#F5D0FE' };
-      case 'assigned':
-        return { label: 'Assigned', bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' };
-      default:
-        return { label: 'Pending', bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' };
+  const openPicker = async () => {
+    setPickerOpen(true);
+    if (partners.length === 0) {
+      try {
+        const list = await deliveryService.getDeliveryPartners();
+        // Only partners with a login can receive deliveries.
+        setPartners(
+          (Array.isArray(list) ? list : []).filter(
+            p => p.user && p.is_active !== false,
+          ),
+        );
+      } catch {
+        setPartners([]);
+      }
     }
   };
 
-  // Payment Status Badge
-  const getPaymentBadge = () => {
-    if (!existingInvoice) {
-      return { label: 'Uninvoiced', bg: '#F3F4F6', text: '#6B7280', border: '#E5E7EB' };
+  const assign = async (partner: DeliveryPartnerProfile) => {
+    if (!delivery || !partner.user) return;
+    setPickerOpen(false);
+    setBusy(true);
+    try {
+      const updated = await deliveryService.assignDriver(
+        delivery.id,
+        partner.user,
+      );
+      setDelivery(d => ({ ...(d as BackendDelivery), ...updated }));
+      AppToast.success(t('orders.assigned', { name: partner.name }));
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setBusy(false);
     }
-    const pending = parseFloat(existingInvoice.pending_amount || '0');
-    const paid = parseFloat(existingInvoice.total_paid || '0');
-
-    if (existingInvoice.status === 'paid' || pending <= 0) {
-      return { label: 'Paid', bg: '#ECFDF5', text: '#059669', border: '#A7F3D0' };
-    }
-    if (paid > 0 || existingInvoice.status === 'partially_paid') {
-      return { label: 'Partially Paid', bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' };
-    }
-    return { label: 'Unpaid', bg: '#FEF2F2', text: '#DC2626', border: '#FECACA' };
   };
 
-  // Loading State
-  if (loading || !order) {
+  if (loading || !delivery) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-            <Icon name="arrow-back" size={20} color={colors.primary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Order Details</Text>
-        </View>
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Loading order details...</Text>
-        </View>
+      <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="" showBack hideBell />
+        {loading ? (
+          <ActivityIndicator
+            style={styles.loader}
+            size="large"
+            color={colors.primary}
+          />
+        ) : (
+          <Text style={styles.empty}>{t('home.loadFailed')}</Text>
+        )}
       </SafeAreaView>
     );
   }
 
-  const badge = getStatusBadge(order.status);
-  const paymentBadge = getPaymentBadge();
-  const formattedDate = order.created_at ? formatDateTime(order.created_at) : '';
+  const order = delivery.order_details;
+  const name = customerName(delivery, t('common.customer'), pick);
+  const address = deliveryAddress(delivery, pick);
+  const status = ownerStatus(delivery);
+  const finished = ['delivered', 'failed', 'cancelled'].includes(status);
+  const partnerName = delivery.driver_details
+    ? `${delivery.driver_details.first_name || ''} ${
+        delivery.driver_details.last_name || ''
+      }`.trim() || delivery.driver_details.username
+    : null;
 
-  // Actual delivered quantities
-  const deliveredItems = delivery?.delivered_items || [];
-  const partnerSubmitted = deliveredItems.length > 0 || order.status === 'delivered';
-  const isOwnerApproved = order.status === 'delivered';
-
-  // Amount computation: display finalized invoice grand total if invoiced, otherwise fallback
-  const displayBillAmount = existingInvoice
-    ? parseFloat(existingInvoice.grand_total || '0').toFixed(0)
-    : parseFloat(order.total_amount || '0').toFixed(0);
+  const cancel = () =>
+    appAlert(t('orders.cancel'), t('orders.cancelConfirm', { name }), [
+      { text: t('logout.no'), style: 'cancel' },
+      {
+        text: t('orders.cancel'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await orderService.updateOrderStatus(order.id, 'cancelled');
+            AppToast.success(t('orders.cancelled'));
+            navigation.goBack();
+          } catch (err: any) {
+            AppToast.error('', err?.message || t('toast.failed'));
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* 1. HEADER */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-            <Icon name="arrow-back" size={20} color={colors.primary} />
+    <SafeAreaView
+      style={styles.screen}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
+      <ScreenHeader
+        title={t('order.title', {
+          n: order?.order_number || `#${delivery.order}`,
+        })}
+        showBack
+        hideBell
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        <StatusBadge status={status} large />
+
+        {/* Customer */}
+        <TouchableOpacity
+          style={styles.customer}
+          onPress={() =>
+            order?.customer_profile &&
+            navigation.navigate('CustomerDetail', {
+              customerId: order.customer_profile,
+            })
+          }
+          activeOpacity={0.7}
+          accessibilityRole="button"
+        >
+          <View style={styles.flex}>
+            <Text style={styles.name}>{name}</Text>
+            {address ? <Text style={styles.address}>{address}</Text> : null}
+          </View>
+          <Icon name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+        {order?.customer_phone ? (
+          <TouchableOpacity
+            style={styles.callButton}
+            onPress={() => callPhone(order.customer_phone!)}
+            accessibilityRole="button"
+          >
+            <Icon name="call-outline" size={22} color={colors.primary} />
+            <Text style={styles.callText}>{t('common.call')}</Text>
           </TouchableOpacity>
-          <View>
-            <Text style={styles.headerTitle}>Order #{order.id}</Text>
-            <Text style={styles.headerSubtitle}>{formattedDate}</Text>
-          </View>
-        </View>
+        ) : null}
 
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-            <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: paymentBadge.bg, borderColor: paymentBadge.border }]}>
-            <Text style={[styles.statusBadgeText, { color: paymentBadge.text }]}>{paymentBadge.label}</Text>
-          </View>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* 2. CUSTOMER INFORMATION */}
-        <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardSectionLabel}>CUSTOMER INFORMATION</Text>
+        {/* Partner */}
+        <Text style={styles.section}>{t('orders.partner')}</Text>
+        <View style={styles.partnerRow}>
+          <Icon
+            name="bicycle-outline"
+            size={24}
+            color={partnerName ? colors.textPrimary : '#B45309'}
+          />
+          <Text style={[styles.partnerName, !partnerName && styles.warn]}>
+            {partnerName || t('orders.noPartner')}
+          </Text>
+          {!finished ? (
             <TouchableOpacity
-              style={styles.profileActionBtn}
-              onPress={() => {
-                navigation.navigate('CustomerDetail', {
-                  customerId: order.customer_profile || order.customer,
-                  customer: {
-                    id: order.customer_profile || order.customer,
-                    name: order.customer_name,
-                    phone: order.customer_phone || '',
-                    address: order.delivery_address || '',
-                  },
-                });
-              }}
-              activeOpacity={0.7}
+              style={[
+                styles.smallButton,
+                !partnerName && styles.smallButtonPrimary,
+              ]}
+              onPress={openPicker}
+              disabled={busy}
+              accessibilityRole="button"
             >
-              <Text style={styles.profileActionText}>View Profile →</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.customerNameRow}>
-            <Icon name="person-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.customerName}>
-              {order.customer_name}
-              {order.company_name ? ` (${order.company_name})` : ''}
-            </Text>
-          </View>
-
-          {order.customer_phone ? (
-            <View style={styles.phoneChip}>
-              <Icon name="call-outline" size={12} color={colors.primary} style={{ marginRight: 5 }} />
-              <Text style={styles.phoneChipText}>{order.customer_phone}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.addressRow}>
-            <Icon name="location-outline" size={15} color={colors.textSecondary} style={{ marginRight: 6, marginTop: 1 }} />
-            <Text style={styles.addressText}>{order.delivery_address || 'No delivery address provided'}</Text>
-          </View>
-        </View>
-
-        {/* 3. ORDER ITEMS & PRICING */}
-        <View style={styles.card}>
-          <Text style={styles.cardSectionLabel}>ORDER ITEMS</Text>
-          <View style={styles.itemsTable}>
-            {(order.items || []).map((item, index) => {
-              const productName = item.product_details?.name || (item as any).product_name || 'Item';
-              const unitPrice = parseFloat(item.price || item.product_details?.price || '0');
-              const lineTotal = item.quantity * unitPrice;
-
-              // Check if delivered quantity is recorded
-              const deliveredRec = deliveredItems.find(d => d.product === item.product);
-              const delivQty = deliveredRec?.delivered_quantity ?? (isOwnerApproved ? item.quantity : null);
-
-              return (
-                <View key={item.id || index} style={styles.itemRow}>
-                  <View style={styles.itemInfoCol}>
-                    <Text style={styles.itemName}>{productName}</Text>
-                    <Text style={styles.itemQtyPrice}>
-                      Ordered: {item.quantity} {delivQty !== null ? `• Delivered: ${delivQty}` : ''} × ₹{unitPrice.toFixed(0)}
-                    </Text>
-                  </View>
-                  <Text style={styles.itemTotal}>₹{lineTotal.toFixed(0)}</Text>
-                </View>
-              );
-            })}
-          </View>
-
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>
-              {existingInvoice ? 'Final Bill Amount (Invoiced)' : 'Order Total Amount'}
-            </Text>
-            <Text style={styles.totalValue}>₹{displayBillAmount}</Text>
-          </View>
-        </View>
-
-        {/* 4. ACTUAL DELIVERED QUANTITIES & OWNER APPROVAL */}
-        {partnerSubmitted ? (
-          <View style={[styles.card, !isOwnerApproved && styles.cardHighlight]}>
-            <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardSectionLabel}>ACTUAL DELIVERED QUANTITIES</Text>
-              {isOwnerApproved ? (
-                <View style={styles.approvedPill}>
-                  <Icon name="checkmark-done" size={12} color={colors.success} style={{ marginRight: 3 }} />
-                  <Text style={styles.approvedPillText}>Approved by Owner</Text>
-                </View>
-              ) : (
-                <View style={styles.awaitingApprovalPill}>
-                  <Icon name="hourglass-outline" size={12} color={colors.warning} style={{ marginRight: 3 }} />
-                  <Text style={styles.awaitingApprovalPillText}>Awaiting Approval</Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.deliveredTable}>
-              <View style={styles.deliveredTableHeader}>
-                <Text style={[styles.deliveredColHeader, { flex: 2 }]}>Product</Text>
-                <Text style={[styles.deliveredColHeader, { flex: 1, textAlign: 'center' }]}>Ordered</Text>
-                <Text style={[styles.deliveredColHeader, { flex: 1, textAlign: 'right' }]}>Delivered</Text>
-              </View>
-
-              {deliveredItems.length > 0
-                ? deliveredItems.map((dItem, idx) => {
-                    const hasDiff = dItem.delivered_quantity !== dItem.ordered_quantity;
-                    return (
-                      <View key={dItem.id || idx} style={styles.deliveredTableRow}>
-                        <Text style={[styles.deliveredProductName, { flex: 2 }]} numberOfLines={1}>
-                          {dItem.product_name}
-                        </Text>
-                        <Text style={[styles.deliveredQtyText, { flex: 1, textAlign: 'center' }]}>
-                          {dItem.ordered_quantity}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.deliveredQtyText,
-                            { flex: 1, textAlign: 'right' },
-                            hasDiff && styles.diffQtyText,
-                          ]}
-                        >
-                          {dItem.delivered_quantity}
-                        </Text>
-                      </View>
-                    );
-                  })
-                : (order.items || []).map((it, idx) => (
-                    <View key={it.id || idx} style={styles.deliveredTableRow}>
-                      <Text style={[styles.deliveredProductName, { flex: 2 }]} numberOfLines={1}>
-                        {it.product_details?.name || (it as any).product_name}
-                      </Text>
-                      <Text style={[styles.deliveredQtyText, { flex: 1, textAlign: 'center' }]}>
-                        {it.quantity}
-                      </Text>
-                      <Text style={[styles.deliveredQtyText, { flex: 1, textAlign: 'right' }]}>
-                        {it.quantity}
-                      </Text>
-                    </View>
-                  ))}
-            </View>
-
-            {/* Approval Action Button */}
-            {!isOwnerApproved && order.status !== 'cancelled' ? (
-              <TouchableOpacity
-                style={styles.approveBtn}
-                onPress={handleApproveDeliveredQuantities}
-                disabled={approving}
-                activeOpacity={0.8}
+              <Text
+                style={[
+                  styles.smallButtonText,
+                  !partnerName && styles.smallButtonTextPrimary,
+                ]}
               >
-                {approving ? (
-                  <ActivityIndicator size="small" color={colors.white} />
-                ) : (
-                  <>
-                    <Icon name="checkmark-circle" size={17} color={colors.white} style={{ marginRight: 6 }} />
-                    <Text style={styles.approveBtnText}>Approve Quantities & Mark Delivered</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            ) : null}
+                {partnerName ? t('orders.change') : t('orders.assign')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Items */}
+        <Text style={styles.section}>{t('order.items')}</Text>
+        {(order?.items || []).map(it => (
+          <View key={it.id} style={styles.itemRow}>
+            <ProductThumb uri={it.product_details?.image_url} size={48} />
+            <Text style={styles.itemName}>{productLabel(it, pick)}</Text>
+            <Text style={styles.itemQty}>× {it.quantity}</Text>
+          </View>
+        ))}
+        {order?.total_amount ? (
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>{t('newOrder.total')}</Text>
+            <Text style={styles.totalValue}>{rupees(order.total_amount)}</Text>
           </View>
         ) : null}
 
-        {/* 5. INVOICE & BILLING INFORMATION */}
-        <View style={styles.card}>
-          <Text style={styles.cardSectionLabel}>BILLING INFORMATION</Text>
-          {order.has_invoice || order.invoice_number ? (
-            <View style={styles.invoiceRow}>
-              <View>
-                <Text style={styles.invoiceNumberText}>
-                  Invoice #{order.invoice_number || existingInvoice?.invoice_number || 'Generated'}
-                </Text>
-                <Text style={styles.invoiceStatusText}>
-                  Payment Status: {existingInvoice?.status ? existingInvoice.status.replace('_', ' ').toUpperCase() : 'ISSUED'}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.viewInvoiceActionBtn}
-                onPress={() => {
-                  if (existingInvoice) {
-                    navigation.navigate('InvoiceDetail', { invoice: existingInvoice });
-                  } else {
-                    navigation.navigate('Invoices');
-                  }
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.viewInvoiceActionText}>View Invoice →</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.noInvoiceNotice}>
-              <Icon name="information-circle-outline" size={18} color={colors.textSecondary} style={{ marginRight: 6 }} />
-              <Text style={styles.noInvoiceNoticeText}>
-                Invoice not generated yet. Eligible delivered orders are billed through Daily Billing or included in Monthly Bill.
-              </Text>
-            </View>
-          )}
-        </View>
+        {order?.notes ? (
+          <>
+            <Text style={styles.section}>{t('order.note')}</Text>
+            <Text style={styles.note}>{order.notes}</Text>
+          </>
+        ) : null}
 
-        {/* 6. ORDER ACTIONS */}
-        {order.status !== 'cancelled' && order.status !== 'delivered' ? (
-          <View style={styles.actionButtonsContainer}>
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={handleCancelOrder}
-              activeOpacity={0.8}
-            >
-              <Icon name="close-circle-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
-              <Text style={styles.cancelBtnText}>Cancel Order</Text>
-            </TouchableOpacity>
-          </View>
+        {!finished ? (
+          <TouchableOpacity
+            style={styles.cancel}
+            onPress={cancel}
+            disabled={busy}
+            accessibilityRole="button"
+          >
+            <Text style={styles.cancelText}>{t('orders.cancel')}</Text>
+          </TouchableOpacity>
         ) : null}
       </ScrollView>
 
-      {/* Centralized Confirm Dialog */}
-      <ConfirmDialog
-        visible={confirmDialogConfig.visible}
-        title={confirmDialogConfig.title}
-        description={confirmDialogConfig.description}
-        confirmLabel={confirmDialogConfig.confirmLabel}
-        cancelLabel={confirmDialogConfig.cancelLabel}
-        type={confirmDialogConfig.type}
-        icon={confirmDialogConfig.icon}
-        onConfirm={confirmDialogConfig.onConfirm}
-        onCancel={() => setConfirmDialogConfig(prev => ({ ...prev, visible: false }))}
-      />
+      <Sheet
+        visible={pickerOpen}
+        title={t('orders.pickPartner')}
+        onClose={() => setPickerOpen(false)}
+      >
+        {partners.length === 0 ? (
+          <Text style={styles.sheetEmpty}>{t('orders.noPartners')}</Text>
+        ) : (
+          <ScrollView style={styles.sheetList}>
+            {partners.map(p => {
+              const current = p.user === delivery.driver;
+              return (
+                <TouchableOpacity
+                  key={p.id}
+                  style={styles.partnerOption}
+                  onPress={() => !current && assign(p)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: current }}
+                >
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {p.name.slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.optionName}>{p.name}</Text>
+                    <Text style={styles.optionMeta}>{p.phone}</Text>
+                  </View>
+                  {current ? (
+                    <Icon
+                      name="checkmark-circle"
+                      size={24}
+                      color={colors.primary}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 64 },
+  empty: {
+    textAlign: 'center',
+    marginTop: 48,
+    fontSize: 17,
+    color: colors.textSecondary,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#D9DADE',
-  },
-  headerLeft: {
+  content: { padding: 20, paddingBottom: 40 },
+  customer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    marginTop: 18,
   },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  headerTitle: {
-    fontSize: 15,
+  name: {
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '700',
-    color: '#0E6B2C',
+    color: colors.textPrimary,
   },
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#D9DADE',
-  },
-  cardHighlight: {
-    borderColor: '#FCD34D',
-    backgroundColor: '#FFFFFF',
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  cardSectionLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0E6B2C',
-    letterSpacing: 0.5,
-  },
-  profileActionBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 4,
-  },
-  profileActionText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0E6B2C',
-  },
-  customerNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  address: {
     marginTop: 4,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textSecondary,
   },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  phoneChip: {
+  callButton: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginTop: 6,
+    gap: 8,
+    height: 48,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  phoneChipText: {
-    fontSize: 12,
+  callText: { fontSize: 16, fontWeight: '600', color: colors.primary },
+  section: {
+    marginTop: 28,
+    marginBottom: 8,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#0E6B2C',
+    color: colors.textSecondary,
   },
-  addressRow: {
+  partnerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 6,
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  addressText: {
-    fontSize: 12,
-    color: '#6B7280',
+  partnerName: {
     flex: 1,
-    lineHeight: 16,
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
-  itemsTable: {
-    marginTop: 6,
+  warn: { color: '#B45309' },
+  smallButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
+  smallButtonPrimary: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  smallButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  smallButtonTextPrimary: { color: colors.white },
   itemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  itemInfoCol: {
-    flex: 1,
-    marginRight: 10,
-  },
-  itemName: {
-    fontSize: 13,
+  itemName: { flex: 1, fontSize: 17, color: colors.textPrimary },
+  itemQty: {
+    fontSize: 18,
     fontWeight: '700',
-    color: '#1F2937',
-  },
-  itemQtyPrice: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  itemTotal: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1F2937',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 10,
-    marginTop: 4,
+    paddingTop: 14,
   },
-  totalLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0E6B2C',
-  },
+  totalLabel: { fontSize: 16, color: colors.textSecondary },
   totalValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  note: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
     fontSize: 16,
-    fontWeight: '800',
-    color: '#0E6B2C',
+    lineHeight: 23,
+    color: colors.textPrimary,
   },
-  approvedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  approvedPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  awaitingApprovalPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-  },
-  awaitingApprovalPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-  deliveredTable: {
-    marginTop: 6,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    padding: 8,
-  },
-  deliveredTableHeader: {
-    flexDirection: 'row',
-    paddingBottom: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: '#D9DADE',
-  },
-  deliveredColHeader: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0E6B2C',
-  },
-  deliveredTableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  deliveredProductName: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  deliveredQtyText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#1F2937',
-  },
-  diffQtyText: {
-    color: '#D97706',
-  },
-  approveBtn: {
-    flexDirection: 'row',
+  cancel: {
+    height: 52,
+    marginTop: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#059669',
-    borderRadius: 8,
-    paddingVertical: 10,
-    marginTop: 10,
   },
-  approveBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
+  cancelText: { fontSize: 17, fontWeight: '600', color: colors.danger },
+  sheetEmpty: {
+    paddingVertical: 24,
+    fontSize: 16,
+    lineHeight: 23,
+    color: colors.textSecondary,
   },
-  invoiceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  invoiceNumberText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  invoiceStatusText: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  viewInvoiceActionBtn: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#D9DADE',
-  },
-  viewInvoiceActionText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#0E6B2C',
-  },
-  noInvoiceNotice: {
+  sheetList: { maxHeight: 420 },
+  partnerOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    padding: 8,
-    marginTop: 6,
+    gap: 14,
+    minHeight: 68,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  noInvoiceNoticeText: {
-    fontSize: 11,
-    color: '#6B7280',
-    flex: 1,
-    lineHeight: 15,
-  },
-  actionButtonsContainer: {
-    marginTop: 8,
-  },
-  cancelBtn: {
-    flexDirection: 'row',
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primaryBg,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
   },
-  cancelBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#DC2626',
-  },
-  centerBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 13,
-    color: '#6B7280',
-  },
+  avatarText: { fontSize: 18, fontWeight: '700', color: colors.primary },
+  optionName: { fontSize: 17, fontWeight: '600', color: colors.textPrimary },
+  optionMeta: { marginTop: 2, fontSize: 15, color: colors.textSecondary },
 });

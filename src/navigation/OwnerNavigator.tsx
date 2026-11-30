@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import BottomTabs from './BottomTabs';
+import NewOrderScreen from '../Screens/delivery/NewOrderScreen';
 import ProfileScreen from '../Screens/owner/ProfileScreen';
 import CustomerDetailScreen from '../Screens/owner/CustomerDetailScreen';
 import InvoicesScreen from '../Screens/owner/InvoicesScreen';
@@ -11,10 +12,7 @@ import ReportsScreen from '../Screens/owner/ReportsScreen';
 import AddDeliveryBoyScreen from '../Screens/owner/AddDeliveryBoyScreen';
 import SettingsScreen from '../Screens/owner/SettingsScreen';
 import NotificationsScreen from '../Screens/NotificationsScreen';
-import MoreScreen from '../Screens/owner/MoreScreen';
-import OrdersScreen from '../Screens/owner/OrdersScreen';
 import OrderDetailsScreen from '../Screens/owner/OrderDetailsScreen';
-import CustomersScreen from '../Screens/owner/CustomersScreen';
 import ProductsScreen from '../Screens/owner/ProductsScreen';
 import DeliveryScreen from '../Screens/owner/DeliveryScreen';
 import RecurringOrderScreen from '../Screens/owner/RecurringOrderScreen';
@@ -22,6 +20,7 @@ import DailyScheduleScreen from '../Screens/owner/DailyScheduleScreen';
 import CreateEditDailyScheduleScreen from '../Screens/owner/CreateEditDailyScheduleScreen';
 
 export type OwnerStackParamList = {
+  NewOrder: { customer?: any } | undefined;
   MainTabs: undefined;
   Profile: undefined;
   Settings: undefined;
@@ -30,17 +29,6 @@ export type OwnerStackParamList = {
   DailySchedule: undefined;
   CreateEditDailySchedule:
     | { schedule?: any; customer?: any; customerId?: any }
-    | undefined;
-  Orders: undefined;
-  CreateInvoice:
-    | {
-        customer?: any;
-        prefilledItems?: Array<{
-          product_id: number;
-          product_name?: string;
-          quantity: number;
-        }>;
-      }
     | undefined;
   QuickBilling:
     | {
@@ -63,13 +51,10 @@ export type OwnerStackParamList = {
   Delivery: undefined;
   AddDeliveryBoy: undefined;
   Notifications: undefined;
-  More: undefined;
-  Customers: undefined;
-  OrderDetails: { orderId?: number | string; order?: any };
+  OrderDetails: { orderId?: number | string; delivery?: any } | undefined;
   RecurringOrder:
     | { template?: any; customer?: any; customerId?: any; prefilledItems?: any }
     | undefined;
-  CreateOrder: { customer?: any; customerId?: any; mode?: 'order' } | undefined;
 };
 
 const Stack = createNativeStackNavigator<OwnerStackParamList>();
@@ -85,6 +70,7 @@ export default function OwnerNavigator() {
       }}
     >
       <Stack.Screen name="MainTabs" component={BottomTabs} />
+      <Stack.Screen name="NewOrder" component={NewOrderScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
@@ -94,7 +80,6 @@ export default function OwnerNavigator() {
         name="CreateEditDailySchedule"
         component={CreateEditDailyScheduleScreen}
       />
-      <Stack.Screen name="CreateInvoice" component={QuickBillingScreen} />
       <Stack.Screen name="QuickBilling" component={QuickBillingScreen} />
       <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} />
       <Stack.Screen name="Products" component={ProductsScreen} />
@@ -103,16 +88,8 @@ export default function OwnerNavigator() {
       <Stack.Screen name="Delivery" component={DeliveryScreen} />
       <Stack.Screen name="AddDeliveryBoy" component={AddDeliveryBoyScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
-      <Stack.Screen name="More" component={MoreScreen} />
-      <Stack.Screen name="Orders" component={OrdersScreen} />
       <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
-      <Stack.Screen name="Customers" component={CustomersScreen} />
       <Stack.Screen name="RecurringOrder" component={RecurringOrderScreen} />
-      <Stack.Screen
-        name="CreateOrder"
-        component={QuickBillingScreen}
-        initialParams={{ mode: 'order' }}
-      />
     </Stack.Navigator>
   );
 }

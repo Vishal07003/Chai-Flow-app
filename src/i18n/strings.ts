@@ -25,6 +25,7 @@ const en = {
   'status.on_the_way': 'On the way',
   'status.delivered': 'Delivered',
   'status.failed': 'Not delivered',
+  'status.cancelled': 'Cancelled',
 
   // Common
   'common.retry': 'Try again',
@@ -66,6 +67,28 @@ const en = {
   // Language
   'lang.title': 'Choose language',
   'lang.changed': 'Language changed',
+
+  // Owner orders
+  'orders.today': 'Today',
+  'orders.upcoming': 'Upcoming',
+  'orders.done': 'Done',
+  'orders.none': 'No orders here',
+  'orders.countToday': '{n} orders today',
+  'orders.noPartner': 'No partner',
+  'orders.partner': 'Delivery partner',
+  'orders.assign': 'Assign',
+  'orders.change': 'Change',
+  'orders.pickPartner': 'Who will deliver?',
+  'orders.decideLater': 'Decide later',
+  'orders.assigned': 'Given to {name}',
+  'orders.when': 'When?',
+  'orders.tomorrow': 'Tomorrow',
+  'orders.cancel': 'Cancel order',
+  'orders.cancelConfirm': 'Cancel this order for {name}? This cannot be undone.',
+  'orders.cancelled': 'Order cancelled',
+  'orders.viewBill': 'View bill',
+  'orders.scheduled': 'For {date}',
+  'orders.noPartners': 'No delivery partners yet. Add one from More.',
 
   // Customers & money
   'cust.search': 'Search name or phone',
@@ -129,6 +152,7 @@ const en = {
   'more.schedules': 'Daily schedules',
   'more.bills': 'Bills',
   'more.reports': 'Reports',
+  'more.counterBill': 'Counter bill',
   'more.settings': 'Settings',
   'more.business': 'Business',
   'more.app': 'App',
@@ -236,6 +260,7 @@ const hi: Partial<Record<StringKey, string>> = {
   'status.on_the_way': 'रास्ते में',
   'status.delivered': 'पहुँचा दिया',
   'status.failed': 'नहीं पहुँचा',
+  'status.cancelled': 'रद्द',
 
   'common.retry': 'फिर से कोशिश करें',
   'common.customer': 'ग्राहक',
@@ -272,6 +297,27 @@ const hi: Partial<Record<StringKey, string>> = {
 
   'lang.title': 'भाषा चुनें',
   'lang.changed': 'भाषा बदल गई',
+
+  'orders.today': 'आज',
+  'orders.upcoming': 'आने वाले',
+  'orders.done': 'पूरे',
+  'orders.none': 'यहाँ कोई ऑर्डर नहीं',
+  'orders.countToday': 'आज {n} ऑर्डर',
+  'orders.noPartner': 'डिलीवरी वाला नहीं',
+  'orders.partner': 'डिलीवरी वाला',
+  'orders.assign': 'चुनें',
+  'orders.change': 'बदलें',
+  'orders.pickPartner': 'कौन पहुँचाएगा?',
+  'orders.decideLater': 'बाद में तय करें',
+  'orders.assigned': '{name} को दिया गया',
+  'orders.when': 'कब?',
+  'orders.tomorrow': 'कल',
+  'orders.cancel': 'ऑर्डर रद्द करें',
+  'orders.cancelConfirm': '{name} का यह ऑर्डर रद्द करें? यह वापस नहीं होगा।',
+  'orders.cancelled': 'ऑर्डर रद्द हो गया',
+  'orders.viewBill': 'बिल देखें',
+  'orders.scheduled': '{date} के लिए',
+  'orders.noPartners': 'अभी कोई डिलीवरी वाला नहीं। "और" में जाकर जोड़ें।',
 
   'cust.search': 'नाम या फ़ोन से खोजें',
   'cust.all': 'सभी',
@@ -333,6 +379,7 @@ const hi: Partial<Record<StringKey, string>> = {
   'more.schedules': 'रोज़ की डिलीवरी',
   'more.bills': 'बिल',
   'more.reports': 'रिपोर्ट',
+  'more.counterBill': 'काउंटर बिल',
   'more.settings': 'सेटिंग्स',
   'more.business': 'कारोबार',
   'more.app': 'ऐप',
