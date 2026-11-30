@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import BottomTabs from './BottomTabs';
 import NewOrderScreen from '../Screens/delivery/NewOrderScreen';
+import CounterBillScreen from '../Screens/owner/CounterBillScreen';
 import ProfileScreen from '../Screens/owner/ProfileScreen';
 import CustomerDetailScreen from '../Screens/owner/CustomerDetailScreen';
 import InvoicesScreen from '../Screens/owner/InvoicesScreen';
@@ -18,6 +19,7 @@ import DailyScheduleScreen from '../Screens/owner/DailyScheduleScreen';
 import CreateEditDailyScheduleScreen from '../Screens/owner/CreateEditDailyScheduleScreen';
 
 export type OwnerStackParamList = {
+  CounterBill: { customer?: any } | undefined;
   NewOrder: { customer?: any } | undefined;
   MainTabs: undefined;
   Profile: undefined;
@@ -65,6 +67,7 @@ export default function OwnerNavigator() {
     >
       <Stack.Screen name="MainTabs" component={BottomTabs} />
       <Stack.Screen name="NewOrder" component={NewOrderScreen} />
+      <Stack.Screen name="CounterBill" component={CounterBillScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />

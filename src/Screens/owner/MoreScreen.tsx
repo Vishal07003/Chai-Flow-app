@@ -30,7 +30,7 @@ export default function MoreScreen() {
     { icon: 'cube-outline', label: 'more.products', route: 'Products' },
     { icon: 'bicycle-outline', label: 'more.partners', route: 'Delivery' },
     { icon: 'repeat', label: 'more.schedules', route: 'DailySchedule' },
-    { icon: 'cart-outline', label: 'more.counterBill', route: 'QuickBilling' },
+    { icon: 'cart-outline', label: 'more.counterBill', route: 'CounterBill' },
     { icon: 'receipt-outline', label: 'more.bills', route: 'Invoices' },
     { icon: 'bar-chart-outline', label: 'more.reports', route: 'Reports' },
   ];

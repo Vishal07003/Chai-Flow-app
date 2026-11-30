@@ -151,7 +151,7 @@ export interface CreateInvoicePayload {
     quantity: number;
   }>;
   initial_payment_amount?: number | string;
-  initial_payment_method?: 'cash' | 'online';
+  initial_payment_method?: 'cash' | 'online' | 'upi';
 }
 
 export interface DashboardStats {
