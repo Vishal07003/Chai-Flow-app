@@ -14,7 +14,6 @@ import NotificationsScreen from '../Screens/NotificationsScreen';
 import OrderDetailsScreen from '../Screens/owner/OrderDetailsScreen';
 import ProductsScreen from '../Screens/owner/ProductsScreen';
 import DeliveryScreen from '../Screens/owner/DeliveryScreen';
-import RecurringOrderScreen from '../Screens/owner/RecurringOrderScreen';
 import DailyScheduleScreen from '../Screens/owner/DailyScheduleScreen';
 import CreateEditDailyScheduleScreen from '../Screens/owner/CreateEditDailyScheduleScreen';
 
@@ -50,9 +49,6 @@ export type OwnerStackParamList = {
   Delivery: undefined;
   Notifications: undefined;
   OrderDetails: { orderId?: number | string; delivery?: any } | undefined;
-  RecurringOrder:
-    | { template?: any; customer?: any; customerId?: any; prefilledItems?: any }
-    | undefined;
 };
 
 const Stack = createNativeStackNavigator<OwnerStackParamList>();
@@ -86,7 +82,6 @@ export default function OwnerNavigator() {
       <Stack.Screen name="Delivery" component={DeliveryScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
-      <Stack.Screen name="RecurringOrder" component={RecurringOrderScreen} />
     </Stack.Navigator>
   );
 }
