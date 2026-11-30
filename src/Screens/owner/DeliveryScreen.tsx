@@ -1,481 +1,354 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-  StyleSheet,
-  TouchableOpacity,
   View,
-  Linking,
-  ScrollView,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
   RefreshControl,
+  StyleSheet,
 } from 'react-native';
-import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { useFocusEffect } from '@react-navigation/native';
+import { Text, TextInput } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import { useNavigation } from '@react-navigation/native';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import Sheet from '../../components/common/Sheet';
+import { appAlert } from '../../components/common/Dialog';
+import deliveryService, {
+  DeliveryPartnerProfile,
+} from '../../services/delivery.service';
+import { useT } from '../../i18n/LanguageContext';
+import { AppToast } from '../../utils/toast';
+import { callPhone } from '../../utils/contact';
+import { colors } from '../../theme';
 
-import Header from '../../components/common/Header';
-import SearchBar from '../../components/common/SearchBar';
-import DeliveryBoyCard from '../../components/delivery/DeliveryBoyCard';
-import DeliveryBoyDetailModal from '../../components/delivery/DeliveryBoyDetailModal';
-import FloatingButton from '../../components/common/FloatingButton';
-import EmptyState from '../../components/common/EmptyState';
-import { useApp, DeliveryBoyItem } from '../../context/AppContext';
-import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
+type Form = { name: string; phone: string; emergency_phone: string };
+const EMPTY: Form = { name: '', phone: '', emergency_phone: '' };
 
-const STATUS_FILTERS = ['All', 'Available', 'Busy', 'Offline'] as const;
-
+/** Owner's delivery partners: who they are, how busy they are, call / add / edit / remove. */
 export default function DeliveryScreen() {
-  const navigation = useNavigation<any>();
-  const {
-    deliveryBoys,
-    deleteDeliveryBoy,
-    refreshBackendData,
-  } = useApp();
-
+  const { t } = useT();
   const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedFilter, setSelectedFilter] = useState<'All' | 'Available' | 'Busy' | 'Offline'>('All');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [editing, setEditing] = useState<DeliveryPartnerProfile | 'new' | null>(
+    null,
+  );
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [saving, setSaving] = useState(false);
 
-  const [selectedBoy, setSelectedBoy] = useState<DeliveryBoyItem | null>(null);
-  const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
-
-  // Fetch actual backend partners directly for complete real-time sync
-  const fetchPartners = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await deliveryService.getDeliveryPartners();
-      setPartners(res || []);
-    } catch (err) {
-      console.log('Error loading delivery partners:', err);
+      const list = await deliveryService.getDeliveryPartners();
+      setPartners(Array.isArray(list) ? list : []);
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('home.loadFailed'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
-  // Focus-based auto-refresh
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
-      refreshBackendData();
-      fetchPartners();
-    });
-    return unsubscribe;
-  }, [navigation, refreshBackendData, fetchPartners]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
-  useEffect(() => {
-    fetchPartners();
-  }, [fetchPartners]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([refreshBackendData(), fetchPartners()]);
-    setRefreshing(false);
+  const open = (p: DeliveryPartnerProfile | 'new') => {
+    setForm(
+      p === 'new'
+        ? EMPTY
+        : {
+            name: p.name,
+            phone: p.phone,
+            emergency_phone: p.emergency_phone || '',
+          },
+    );
+    setEditing(p);
   };
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 2500);
-  };
-
-  const handleOpenDetailModal = (boy: DeliveryBoyItem) => {
-    setSelectedBoy(boy);
-    setIsDetailModalVisible(true);
-  };
-
-  const handleDeleteBoy = (boy: DeliveryBoyItem) => {
-    deleteDeliveryBoy(boy.id);
-    triggerToast(`Partner ${boy.name} removed from fleet.`);
-    fetchPartners();
-  };
-
-  const handleMessage = (boy: any) => {
-    const phone = boy.phone || '';
-    if (!phone) {
-      triggerToast('Mobile number not available');
+  const save = async () => {
+    const phone = form.phone.replace(/\D/g, '').slice(-10);
+    if (!form.name.trim() || phone.length !== 10) {
+      AppToast.error('', t('partner.needPhone'));
       return;
     }
-    const text = encodeURIComponent(`Hi ${boy.name}, regarding Basant Foods delivery run:`);
-    Linking.openURL(`whatsapp://send?phone=${phone}&text=${text}`).catch(() => {
-      Linking.openURL(`sms:${phone}?body=${text}`);
-    });
+    setSaving(true);
+    const data = {
+      name: form.name.trim(),
+      phone,
+      emergency_phone: form.emergency_phone.trim(),
+    };
+    try {
+      if (editing === 'new')
+        await deliveryService.addDeliveryBoy({
+          ...data,
+          status: 'READY',
+          is_active: true,
+        });
+      else if (editing)
+        await deliveryService.updateDeliveryBoy(editing.id, data);
+      setEditing(null);
+      AppToast.success(t('partner.saved'));
+      load();
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCall = (boy: any) => {
-    const phone = boy.phone || '';
-    if (!phone) {
-      triggerToast('Mobile number not available');
-      return;
-    }
-    Linking.openURL(`tel:${phone}`);
+  const remove = (p: DeliveryPartnerProfile) =>
+    appAlert(
+      t('partner.remove'),
+      t('partner.removeConfirm', { name: p.name }),
+      [
+        { text: t('logout.no'), style: 'cancel' },
+        {
+          text: t('partner.remove'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deliveryService.deleteDeliveryBoy(p.id);
+              setEditing(null);
+              AppToast.success(t('partner.removed'));
+              load();
+            } catch (err: any) {
+              AppToast.error('', err?.message || t('toast.failed'));
+            }
+          },
+        },
+      ],
+    );
+
+  const renderRow = ({ item }: { item: DeliveryPartnerProfile }) => {
+    const open_ = item.active_deliveries_count || 0;
+    return (
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => open(item)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {item.name.slice(0, 1).toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.name} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={[styles.meta, open_ > 0 && styles.busy]}>
+            {open_ > 0 ? t('partner.active', { n: open_ }) : t('partner.free')}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.callButton}
+          onPress={() => callPhone(item.phone)}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('common.call')} ${item.name}`}
+        >
+          <Icon name="call-outline" size={22} color={colors.primary} />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    );
   };
 
-  // Convert either direct partners API data or AppContext deliveryBoys into unified list
-  const unifiedPartnerList: DeliveryBoyItem[] = useMemo(() => {
-    if (partners && partners.length > 0) {
-      return partners.map(p => ({
-        id: String(p.id),
-        name: p.name,
-        phone: p.phone,
-        emergencyContact: p.emergency_phone,
-        licenseNumber: p.license_number,
-        vehicleType: p.vehicle_type as any,
-        vehicleModel: p.vehicle_model,
-        numberPlate: p.number_plate,
-        status: p.status || 'READY',
-        isActive: p.is_active ?? true,
-        location: p.location || 'Assigned to Fleet',
-        activeDeliveriesCount: p.active_deliveries_count || 0,
-        avatarUrl: p.avatar_url || '',
-      }));
-    }
-    return deliveryBoys || [];
-  }, [partners, deliveryBoys]);
-
-  // Actual backend-calculated status counters
-  const counts = useMemo(() => {
-    const total = unifiedPartnerList.length;
-    const available = unifiedPartnerList.filter(
-      p => p.isActive !== false && p.status === 'READY',
-    ).length;
-    const busy = unifiedPartnerList.filter(
-      p => p.isActive !== false && p.status === 'BUSY',
-    ).length;
-    const offline = unifiedPartnerList.filter(
-      p => p.isActive === false || p.status === 'OFFLINE',
-    ).length;
-    return { total, available, busy, offline };
-  }, [unifiedPartnerList]);
-
-  // Filter & Search
-  const filteredList = useMemo(() => {
-    return unifiedPartnerList.filter(p => {
-      // 1. Search filter by name or phone
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        (p.name && p.name.toLowerCase().includes(q)) ||
-        (p.phone && p.phone.includes(q));
-
-      if (!matchesSearch) return false;
-
-      // 2. Status filter
-      if (selectedFilter === 'All') return true;
-      if (selectedFilter === 'Available') return p.isActive !== false && p.status === 'READY';
-      if (selectedFilter === 'Busy') return p.isActive !== false && p.status === 'BUSY';
-      if (selectedFilter === 'Offline') return p.isActive === false || p.status === 'OFFLINE';
-      return true;
-    });
-  }, [unifiedPartnerList, searchQuery, selectedFilter]);
+  const existing = editing && editing !== 'new' ? editing : null;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* 1. Main Application Header - Renamed to Delivery Partners */}
-      <Header
-        title="Delivery Partners"
-        showBack={true}
-        showNotification={false}
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScreenHeader
+        title={t('more.partners')}
+        subtitle={t('partner.count', { n: partners.length })}
+        showBack
+        hideBell
       />
-
-      {toastMessage !== '' && (
-        <View style={styles.toast}>
-          <Icon name="information-circle-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </View>
+      {loading ? (
+        <ActivityIndicator
+          style={styles.loader}
+          size="large"
+          color={colors.primary}
+        />
+      ) : (
+        <FlatList
+          data={partners}
+          keyExtractor={p => String(p.id)}
+          renderItem={renderRow}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
+          }
+          ListEmptyComponent={
+            <Text style={styles.empty}>{t('partner.none')}</Text>
+          }
+        />
       )}
 
-      {/* 2. Sticky Search Bar and Status Filters */}
-      <View style={styles.stickySearchHeader}>
-        <SearchBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search by partner name or phone..."
-          containerStyle={{ marginVertical: 0, marginBottom: 8 }}
-        />
-
-        {/* Filter Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterScroll}
-          contentContainerStyle={{ paddingVertical: 2 }}
-        >
-          {STATUS_FILTERS.map(f => {
-            const isActive = selectedFilter === f;
-            const countNum =
-              f === 'All'
-                ? counts.total
-                : f === 'Available'
-                  ? counts.available
-                  : f === 'Busy'
-                    ? counts.busy
-                    : counts.offline;
-
-            return (
-              <TouchableOpacity
-                key={f}
-                style={[styles.filterChip, isActive && styles.filterChipActive]}
-                onPress={() => setSelectedFilter(f)}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
-                  {f} ({countNum})
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        enableOnAndroid={true}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0E6B2C']} />
-        }
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => open('new')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
       >
-        {/* 3. Compact 4-Card Summary Grid */}
-        <View style={styles.metricsGrid}>
-          {/* Total Partners */}
-          <View style={styles.metricCard}>
-            <View style={styles.metricRow}>
-              <Icon name="people-outline" size={15} color="#4A4B4F" />
-              <Text style={styles.metricLabel}>Total</Text>
-            </View>
-            <Text style={styles.metricVal}>{counts.total}</Text>
-          </View>
+        <Icon name="person-add-outline" size={22} color={colors.white} />
+        <Text style={styles.fabText}>{t('partner.add')}</Text>
+      </TouchableOpacity>
 
-          {/* Available */}
-          <View style={[styles.metricCard, styles.metricCardReady]}>
-            <View style={styles.metricRow}>
-              <View style={[styles.metricDot, { backgroundColor: '#10B981' }]} />
-              <Text style={[styles.metricLabel, { color: '#047857' }]}>Available</Text>
-            </View>
-            <Text style={[styles.metricVal, { color: '#059669' }]}>{counts.available}</Text>
-          </View>
-
-          {/* Busy */}
-          <View style={[styles.metricCard, styles.metricCardBusy]}>
-            <View style={styles.metricRow}>
-              <View style={[styles.metricDot, { backgroundColor: '#F59E0B' }]} />
-              <Text style={[styles.metricLabel, { color: '#B45309' }]}>Busy</Text>
-            </View>
-            <Text style={[styles.metricVal, { color: '#D97706' }]}>{counts.busy}</Text>
-          </View>
-
-          {/* Offline */}
-          <View style={[styles.metricCard, styles.metricCardOffline]}>
-            <View style={styles.metricRow}>
-              <View style={[styles.metricDot, { backgroundColor: '#9CA3AF' }]} />
-              <Text style={[styles.metricLabel, { color: '#4B5563' }]}>Offline</Text>
-            </View>
-            <Text style={[styles.metricVal, { color: '#6B7280' }]}>{counts.offline}</Text>
-          </View>
-        </View>
-
-        {/* 5. Team Section Header */}
-        <View style={styles.teamHeaderRow}>
-          <Text style={styles.teamTitle}>
-            Fleet Partners ({filteredList.length})
-          </Text>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('AddDeliveryBoy')}
-            style={styles.addMemberBtn}
-          >
-            <Icon name="person-add" size={14} color="#0E6B2C" />
-            <Text style={styles.addMemberText}>Register Partner</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 6. Compact Partner Cards List */}
-        {filteredList.length === 0 ? (
-          <EmptyState
-            icon="bicycle-outline"
-            title="No Partners Found"
-            subtitle={
-              searchQuery
-                ? 'No fleet member matches your search.'
-                : `No partners in ${selectedFilter} status. Tap + to register a delivery partner.`
-            }
-          />
-        ) : (
-          filteredList.map(boy => (
-            <DeliveryBoyCard
-              key={boy.id}
-              boy={boy}
-              onPress={handleOpenDetailModal}
-              onMore={handleOpenDetailModal}
-              onDelete={handleDeleteBoy}
-              onMessage={handleMessage}
-              onCall={handleCall}
+      <Sheet
+        visible={editing !== null}
+        title={existing ? t('partner.edit') : t('partner.add')}
+        onClose={() => !saving && setEditing(null)}
+      >
+        {(
+          [
+            ['name', 'profile.name', 'default'],
+            ['phone', 'cust.phone', 'phone-pad'],
+            ['emergency_phone', 'profile.emergency', 'phone-pad'],
+          ] as const
+        ).map(([key, label, keyboard]) => (
+          <View key={key} style={styles.field}>
+            <Text style={styles.fieldLabel}>{t(label)}</Text>
+            <TextInput
+              style={styles.input}
+              value={form[key]}
+              onChangeText={v => setForm(f => ({ ...f, [key]: v }))}
+              keyboardType={keyboard}
+              maxLength={key === 'name' ? undefined : 10}
+              accessibilityLabel={t(label)}
             />
-          ))
-        )}
-
-        {/* Safe bottom spacer */}
-        <View style={{ height: 60 }} />
-      </KeyboardAwareScrollView>
-
-      {/* Detail, Edit & Status Management Modal */}
-      <DeliveryBoyDetailModal
-        visible={isDetailModalVisible}
-        boy={selectedBoy}
-        onClose={() => {
-          setIsDetailModalVisible(false);
-          fetchPartners();
-        }}
-      />
-
-      {/* Floating Add Partner Action Button */}
-      <FloatingButton
-        iconName="person-add"
-        onPress={() => navigation.navigate('AddDeliveryBoy')}
-      />
+            {key === 'phone' ? (
+              <Text style={styles.hint}>{t('partner.loginHint')}</Text>
+            ) : null}
+          </View>
+        ))}
+        <TouchableOpacity
+          style={[styles.primary, saving && styles.dim]}
+          onPress={save}
+          disabled={saving}
+          accessibilityRole="button"
+        >
+          {saving ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.primaryText}>{t('profile.save')}</Text>
+          )}
+        </TouchableOpacity>
+        {existing ? (
+          <TouchableOpacity
+            style={styles.remove}
+            onPress={() => remove(existing)}
+            accessibilityRole="button"
+          >
+            <Text style={styles.removeText}>{t('partner.remove')}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 48 },
+  listContent: { paddingTop: 8, paddingBottom: 112 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 72,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  toast: {
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primaryBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 18, fontWeight: '700', color: colors.primary },
+  name: { fontSize: 17, fontWeight: '600', color: colors.textPrimary },
+  meta: { marginTop: 2, fontSize: 15, color: colors.textSecondary },
+  busy: { color: '#B45309', fontWeight: '600' },
+  callButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  empty: {
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 17,
+    color: colors.textSecondary,
+  },
+  fab: {
     position: 'absolute',
-    top: 50,
-    left: 20,
     right: 20,
-    backgroundColor: '#0E6B2C',
-    borderRadius: 14,
-    padding: 12,
+    bottom: 20,
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 999,
-    elevation: 6,
-  },
-  toastText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
-    marginLeft: 8,
-  },
-  stickySearchHeader: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E4E5E9',
-  },
-  filterScroll: {
-    flexDirection: 'row',
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    marginRight: 6,
-  },
-  filterChipActive: {
-    backgroundColor: '#0E6B2C',
-    borderColor: '#0E6B2C',
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5F6064',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 30,
-  },
-  metricsGrid: {
-    flexDirection: 'row',
     gap: 8,
-    marginBottom: 12,
+    backgroundColor: colors.primary,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
-  metricCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E4E5E9',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    alignItems: 'center',
+  fabText: { fontSize: 17, fontWeight: '700', color: colors.white },
+  field: { marginBottom: 14 },
+  fieldLabel: {
+    marginBottom: 6,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
-  metricCardReady: {
-    backgroundColor: '#F6FDF9',
-    borderColor: '#D1FAE5',
-  },
-  metricCardBusy: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FEF3C7',
-  },
-  metricCardOffline: {
-    backgroundColor: '#F9FAFB',
-    borderColor: '#F3F4F6',
-  },
-  metricRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  metricDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 4,
-  },
-  metricLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#4A4B4F',
-    letterSpacing: 0.3,
-    marginLeft: 3,
-  },
-  metricVal: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#232428',
-  },
-  teamHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 10,
-  },
-  teamTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#212226',
-  },
-  addMemberBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  hint: { marginTop: 6, fontSize: 14, color: colors.textSecondary },
+  input: {
+    height: 56,
+    paddingHorizontal: 14,
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.borderDark,
+    fontSize: 18,
+    color: colors.textPrimary,
   },
-  addMemberText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0E6B2C',
-    marginLeft: 4,
+  primary: {
+    height: 60,
+    marginTop: 6,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  dim: { opacity: 0.6 },
+  primaryText: { fontSize: 19, fontWeight: '700', color: colors.white },
+  remove: {
+    height: 52,
+    marginTop: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeText: { fontSize: 17, fontWeight: '600', color: colors.danger },
 });

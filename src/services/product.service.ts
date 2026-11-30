@@ -13,6 +13,7 @@ export interface BackendProduct {
   category: number | null;
   category_name?: string;
   price: string;
+  cost_price?: string;
   unit?: string;
   description?: string;
   image_url?: string;
@@ -80,8 +81,10 @@ export const productService = {
    */
   async createProduct(data: {
     name: string;
+    name_hi?: string;
     category?: number | null;
     price: string | number;
+    cost_price?: string | number;
     unit?: string;
     description?: string;
     image_url?: string;
@@ -97,8 +100,10 @@ export const productService = {
     id: number | string,
     data: Partial<{
       name: string;
+      name_hi: string;
       category: number | null;
       price: string | number;
+      cost_price: string | number;
       unit: string;
       description: string;
       image_url: string;

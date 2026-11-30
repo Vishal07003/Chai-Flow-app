@@ -1,33 +1,33 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  TouchableOpacity,
-  Image,
-  Keyboard,
   ScrollView,
-  BackHandler,
-  Modal,
+  TouchableOpacity,
   ActivityIndicator,
-  PermissionsAndroid,
+  Switch,
+  StyleSheet,
   Platform,
+  PermissionsAndroid,
 } from 'react-native';
-import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import {
+  launchCamera,
+  launchImageLibrary,
+  ImagePickerResponse,
+} from 'react-native-image-picker';
+import { Text, TextInput } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { CustomDialog } from '../../components/common';
-import { useApp, ProductItem } from '../../context/AppContext';
-import { productService } from '../../services/product.service';
-
-export const EXACT_CATEGORIES = [
-  'Snacks',
-  'Tiffin',
-  'Tea',
-  'Coffee',
-  'Packed Foods',
-];
+import ScreenHeader from '../../components/common/ScreenHeader';
+import ProductThumb from '../../components/common/ProductThumb';
+import { appAlert } from '../../components/common/Dialog';
+import {
+  productService,
+  BackendProduct,
+  Category,
+} from '../../services/product.service';
+import { useT } from '../../i18n/LanguageContext';
+import { AppToast } from '../../utils/toast';
+import { colors } from '../../theme';
 
 export const PRODUCT_UNITS = [
   'Pc',
@@ -44,1069 +44,426 @@ export const PRODUCT_UNITS = [
   'Dozen',
 ];
 
+// Small photos: quick to upload on weak networks and quick to load in every order list.
+const PHOTO_OPTIONS = {
+  mediaType: 'photo' as const,
+  quality: 0.7 as const,
+  maxWidth: 800,
+  maxHeight: 800,
+};
+
+/** Add or edit a product: photo first, then name, price, unit, category, availability. */
 export default function ProductDetailScreen({ route, navigation }: any) {
-  const { addProduct, updateProduct, deleteProduct, refreshBackendData } = useApp();
-
-  const isAddMode = route?.params?.mode === 'add';
-  const initialProduct: ProductItem = route?.params?.product || {
-    id: '',
-    name: '',
-    price: '',
-    unit: 'Pc',
-    description: '',
-    category: 'Tea',
-    imageUrl: '',
-  };
-
-  const [name, setName] = useState(initialProduct.name);
+  const { t } = useT();
+  const existing: BackendProduct | undefined =
+    route.params?.mode === 'add' ? undefined : route.params?.product;
+  const [name, setName] = useState(existing?.name ?? '');
+  const [nameHi, setNameHi] = useState(existing?.name_hi ?? '');
   const [price, setPrice] = useState(
-    initialProduct.price ? String(initialProduct.price).replace(/[^0-9.]/g, '') : '',
+    existing?.price ? String(parseFloat(existing.price)) : '',
   );
-  const [unit, setUnit] = useState(initialProduct.unit || 'Pc');
-  const [description, setDescription] = useState(initialProduct.description || '');
-  const [category, setCategory] = useState(
-    initialProduct.category || 'Tea',
+  const [cost, setCost] = useState(
+    existing?.cost_price && parseFloat(existing.cost_price) > 0
+      ? String(parseFloat(existing.cost_price))
+      : '',
   );
+  const [unit, setUnit] = useState(existing?.unit || 'Pc');
+  const [category, setCategory] = useState<number | null>(
+    existing?.category ?? null,
+  );
+  const [available, setAvailable] = useState(existing?.is_available ?? true);
+  const [imageUrl, setImageUrl] = useState(existing?.image_url || '');
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // Category Dropdown Modal state
-  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
-  // Unit Dropdown Modal state
-  const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
-
-  // Image states: imageUrl is the final/backend URL; pendingLocalUri is a newly selected image from camera/gallery
-  const [imageUrl, setImageUrl] = useState(initialProduct.imageUrl || '');
-  const [pendingLocalUri, setPendingLocalUri] = useState<string | null>(null);
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
-
-  const [showToast, setShowToast] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Scroll ref for keyboard-aware scrolling
-  const scrollRef = useRef<any>(null);
-
-  // Unsaved changes check
-  const initialPriceClean = initialProduct.price
-    ? String(initialProduct.price).replace(/[^0-9.]/g, '')
-    : '';
-  const initialUnit = initialProduct.unit || 'Pc';
-  const initialCategory = initialProduct.category || 'Tea';
-  const initialDesc = initialProduct.description || '';
-  const initialImg = initialProduct.imageUrl || '';
-
-  const hasUnsavedChanges = useCallback(() => {
-    return (
-      name !== initialProduct.name ||
-      price !== initialPriceClean ||
-      unit !== initialUnit ||
-      category !== initialCategory ||
-      description !== initialDesc ||
-      imageUrl !== initialImg ||
-      pendingLocalUri !== null
-    );
-  }, [
-    name,
-    price,
-    unit,
-    category,
-    description,
-    imageUrl,
-    pendingLocalUri,
-    initialProduct.name,
-    initialPriceClean,
-    initialUnit,
-    initialCategory,
-    initialDesc,
-    initialImg,
-  ]);
-
-  // Handle back navigation safely
-  const handleBackPress = useCallback(() => {
-    if (hasUnsavedChanges()) {
-      setDialogConfig({
-        visible: true,
-        title: 'Discard Changes?',
-        message: 'You have unsaved changes. Are you sure you want to discard them and go back?',
-        type: 'warning',
-        buttons: [
-          { text: 'Keep Editing', style: 'cancel', onPress: closeDialog },
-          {
-            text: 'Discard',
-            style: 'destructive',
-            onPress: () => {
-              closeDialog();
-              navigation.goBack();
-            },
-          },
-        ],
-      });
-      return true; // handled
-    }
-    navigation.goBack();
-    return true; // handled
-  }, [hasUnsavedChanges, navigation]);
-
-  // Android hardware back handler
   useEffect(() => {
-    const backHandler = BackHandler.addEventListener(
-      'hardwareBackPress',
-      handleBackPress,
-    );
-    return () => backHandler.remove();
-  }, [handleBackPress]);
+    productService
+      .getCategories()
+      .then(list => setCategories(Array.isArray(list) ? list : []))
+      .catch(() => setCategories([]));
+  }, []);
 
-  // Custom Dialog State
-  const [dialogConfig, setDialogConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message?: string;
-    type?: 'confirm' | 'danger' | 'info' | 'warning' | 'success';
-    buttons?: Array<{
-      text: string;
-      style?: 'default' | 'cancel' | 'destructive';
-      onPress?: () => void;
-    }>;
-  }>({
-    visible: false,
-    title: '',
-  });
-
-  const closeDialog = () => setDialogConfig(prev => ({ ...prev, visible: false }));
-
-  // Image Selection: Gallery
-  const handleChooseFromGallery = async () => {
+  const handlePicked = async (result: ImagePickerResponse) => {
+    const uri = result.assets?.[0]?.uri;
+    if (result.didCancel || !uri) return;
+    setUploading(true);
     try {
-      const result = await launchImageLibrary({
-        mediaType: 'photo',
-        quality: 0.8,
-        selectionLimit: 1,
-      });
-
-      if (!result.didCancel && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        if (asset.uri) {
-          setPendingLocalUri(asset.uri);
-        }
-      }
+      setImageUrl(
+        await productService.uploadProductImage(
+          uri,
+          result.assets?.[0]?.fileName,
+        ),
+      );
     } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Gallery Error',
-        message: err?.message || 'Could not access device gallery.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setUploading(false);
     }
   };
 
-  // Image Selection: Camera with on-demand permission
-  const handleCaptureFromCamera = async () => {
-    try {
-      if (Platform.OS === 'android') {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          {
-            title: 'Camera Permission',
-            message: 'Basant Foods requires camera access to take product photos.',
-            buttonNeutral: 'Ask Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          },
-        );
-        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          setDialogConfig({
-            visible: true,
-            title: 'Permission Denied',
-            message: 'Camera permission is required to capture product photos.',
-            type: 'warning',
-            buttons: [{ text: 'OK', onPress: closeDialog }],
-          });
-          return;
-        }
-      }
-
-      const result = await launchCamera({
-        mediaType: 'photo',
-        quality: 0.8,
-        saveToPhotos: false,
-      });
-
-      if (!result.didCancel && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        if (asset.uri) {
-          setPendingLocalUri(asset.uri);
-        }
-      }
-    } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Camera Error',
-        message: err?.message || 'Could not open camera.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-    }
-  };
-
-  // Remove Image
-  const handleRemoveImage = () => {
-    setPendingLocalUri(null);
-    setImageUrl('');
-  };
-
-  const handleSaveProduct = async () => {
-    Keyboard.dismiss();
-    const cleanName = name.trim();
-    const cleanPrice = price.trim();
-
-    if (!cleanName) {
-      setDialogConfig({
-        visible: true,
-        title: 'Validation Error',
-        message: 'Product Name is required.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-      return;
-    }
-
-    if (!cleanPrice || isNaN(Number(cleanPrice)) || Number(cleanPrice) <= 0) {
-      setDialogConfig({
-        visible: true,
-        title: 'Validation Error',
-        message: 'Please enter a valid price greater than 0.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-      return;
-    }
-
-    if (!category) {
-      setDialogConfig({
-        visible: true,
-        title: 'Validation Error',
-        message: 'Please select a product category.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    let finalImageUrl = imageUrl;
-
-    // If there is a pending local image file, upload it to the Django backend first
-    if (pendingLocalUri) {
-      setIsUploadingImage(true);
-      try {
-        const uploadedUrl = await productService.uploadProductImage(pendingLocalUri);
-        finalImageUrl = uploadedUrl;
-        setImageUrl(uploadedUrl);
-        setPendingLocalUri(null);
-      } catch (uploadErr: any) {
-        setIsUploadingImage(false);
-        setIsSubmitting(false);
-        setDialogConfig({
-          visible: true,
-          title: 'Image Upload Failed',
-          message: uploadErr?.message || 'Failed to upload product image to backend storage.',
-          type: 'danger',
-          buttons: [{ text: 'OK', onPress: closeDialog }],
-        });
+  const takePhoto = async () => {
+    if (Platform.OS === 'android') {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.CAMERA,
+      );
+      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+        appAlert('', t('prod.cameraDenied'));
         return;
       }
-      setIsUploadingImage(false);
     }
+    handlePicked(await launchCamera(PHOTO_OPTIONS));
+  };
 
+  const pickPhoto = () =>
+    appAlert(
+      imageUrl ? t('prod.changePhoto') : t('prod.photo'),
+      undefined,
+      [
+        { text: t('prod.camera'), onPress: takePhoto },
+        {
+          text: t('prod.gallery'),
+          onPress: async () =>
+            handlePicked(await launchImageLibrary(PHOTO_OPTIONS)),
+        },
+        { text: t('common.cancel'), style: 'cancel' },
+      ],
+      { icon: 'camera-outline' },
+    );
+
+  const save = async () => {
+    const value = parseFloat(price);
+    if (!name.trim() || !value || value < 0) {
+      AppToast.error('', t('prod.needName'));
+      return;
+    }
+    setSaving(true);
+    const data = {
+      name: name.trim(),
+      // Empty Hindi lets the server fill it in automatically.
+      ...(nameHi.trim() || existing ? { name_hi: nameHi.trim() } : {}),
+      price: value,
+      cost_price: parseFloat(cost) || 0,
+      unit,
+      category,
+      image_url: imageUrl || undefined,
+      is_available: available,
+    };
     try {
-      if (isAddMode) {
-        await addProduct({
-          name: cleanName,
-          price: cleanPrice,
-          unit: unit || 'Pc',
-          description: description.trim(),
-          category: category,
-          imageUrl: finalImageUrl.trim() || undefined,
-        });
-      } else {
-        if (initialProduct.id) {
-          await updateProduct(initialProduct.id, {
-            name: cleanName,
-            price: cleanPrice,
-            unit: unit || 'Pc',
-            description: description.trim(),
-            category: category,
-            imageUrl: finalImageUrl.trim() || undefined,
-          });
-        }
-      }
-
-      await refreshBackendData();
-      setShowToast(true);
-      setTimeout(() => {
-        setShowToast(false);
-        navigation.goBack();
-      }, 1000);
+      if (existing) await productService.updateProduct(existing.id, data);
+      else await productService.createProduct(data);
+      AppToast.success(t('prod.saved'));
+      navigation.goBack();
     } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Save Failed',
-        message: err?.message || 'Could not save product. Please try again.',
-        type: 'danger',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
+      AppToast.error('', err?.message || t('toast.failed'));
     } finally {
-      setIsSubmitting(false);
-      setIsUploadingImage(false);
+      setSaving(false);
     }
   };
 
-  const handleDeleteProduct = () => {
-    setDialogConfig({
-      visible: true,
-      title: 'Delete Product',
-      message: `Are you sure you want to delete "${name || initialProduct.name}"? Past orders and invoices will preserve their historical price records.`,
-      type: 'danger',
-      buttons: [
-        { text: 'Cancel', style: 'cancel', onPress: closeDialog },
+  const remove = () =>
+    existing &&
+    appAlert(
+      t('prod.delete'),
+      t('prod.deleteConfirm', { name: existing.name }),
+      [
+        { text: t('logout.no'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('prod.delete'),
           style: 'destructive',
           onPress: async () => {
-            closeDialog();
-            if (initialProduct.id) {
-              try {
-                await deleteProduct(initialProduct.id);
-                await refreshBackendData();
-                navigation.goBack();
-              } catch (err: any) {
-                setDialogConfig({
-                  visible: true,
-                  title: 'Delete Failed',
-                  message: err?.message || 'Failed to delete product.',
-                  type: 'danger',
-                  buttons: [{ text: 'OK', onPress: closeDialog }],
-                });
-              }
+            try {
+              await productService.deleteProduct(existing.id);
+              AppToast.success(t('prod.deleted'));
+              navigation.goBack();
+            } catch (err: any) {
+              AppToast.error('', err?.message || t('toast.failed'));
             }
           },
         },
       ],
-    });
-  };
+    );
 
-  // Preview target is pending local URI if chosen, else existing backend imageUrl
-  const activePreviewUri = pendingLocalUri || imageUrl;
+  const chip = (label: string, on: boolean, onPress: () => void) => (
+    <TouchableOpacity
+      key={label}
+      style={[styles.chip, on && styles.chipOn]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </TouchableOpacity>
+  );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Simple Form-Specific Header */}
-      <View style={styles.formHeader}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.backBtn}
-          onPress={handleBackPress}
-          accessibilityLabel="Go back"
-        >
-          <Icon name="arrow-back" size={22} color="#0E6B2C" />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>
-            {isAddMode ? 'Add Product' : 'Edit Product'}
-          </Text>
-          <Text style={styles.headerSubtitle}>Manage product information</Text>
-        </View>
-      </View>
-
-      {/* Success Toast */}
-      {showToast && (
-        <View style={styles.toast}>
-          <Icon name="checkmark-circle" size={20} color="#FFFFFF" />
-          <Text style={styles.toastText}>
-            Product {isAddMode ? 'added' : 'updated'} successfully!
-          </Text>
-        </View>
-      )}
-
-      <KeyboardAwareScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        enableOnAndroid={true}
-        enableAutomaticScroll={true}
-        extraScrollHeight={Platform.OS === 'android' ? 140 : 100}
-        extraHeight={Platform.OS === 'android' ? 140 : 100}
-        keyboardOpeningTime={0}
+    <SafeAreaView
+      style={styles.screen}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
+      <ScreenHeader
+        title={existing ? t('prod.edit') : t('prod.add')}
+        showBack
+        hideBell
+      />
+      <ScrollView
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Product Image Section */}
-        <Text style={styles.label}>Product Image</Text>
-
-        <View style={styles.imageCardContainer}>
-          {activePreviewUri ? (
-            <View style={styles.previewBox}>
-              <Image
-                source={{ uri: activePreviewUri }}
-                style={styles.previewImage}
-                resizeMode="cover"
-              />
-
-              {/* Status Badge */}
-              <View style={styles.imageStatusBadge}>
-                <Icon
-                  name={pendingLocalUri ? 'cloud-upload-outline' : 'checkmark-circle'}
-                  size={12}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.imageStatusText}>
-                  {pendingLocalUri ? 'Ready to upload' : 'Saved'}
-                </Text>
-              </View>
-
-              {/* Delete / Clear Action */}
-              <TouchableOpacity
-                style={styles.clearImageBtn}
-                onPress={handleRemoveImage}
-                activeOpacity={0.8}
-                accessibilityLabel="Remove image"
-              >
-                <Icon name="trash" size={16} color="#DC2626" />
-              </TouchableOpacity>
-            </View>
+        {/* Photo first: it is how partners recognise the item */}
+        <TouchableOpacity
+          style={styles.photo}
+          onPress={pickPhoto}
+          disabled={uploading}
+          accessibilityRole="button"
+        >
+          {imageUrl ? (
+            <ProductThumb uri={imageUrl} size={140} />
           ) : (
-            <View style={styles.emptyImageBox}>
-              <Icon name="image-outline" size={28} color="#BCBDC1" />
-              <Text style={styles.emptyImageText}>No product image selected</Text>
-              <Text style={styles.emptyImageSub}>Upload from gallery or take a live photo</Text>
+            <View style={styles.photoEmpty}>
+              <Icon
+                name="camera-outline"
+                size={36}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.photoText}>{t('prod.photo')}</Text>
             </View>
           )}
+          {uploading ? (
+            <View style={styles.photoBusy}>
+              <ActivityIndicator color={colors.white} size="large" />
+            </View>
+          ) : null}
+        </TouchableOpacity>
+        {imageUrl ? (
+          <TouchableOpacity
+            onPress={pickPhoto}
+            style={styles.changePhoto}
+            accessibilityRole="button"
+          >
+            <Text style={styles.link}>{t('prod.changePhoto')}</Text>
+          </TouchableOpacity>
+        ) : null}
 
-          {/* Action Buttons: Choose from Gallery & Open Camera */}
-          <View style={styles.imageActionButtonsRow}>
-            <TouchableOpacity
-              style={styles.imageBtn}
-              onPress={handleChooseFromGallery}
-              activeOpacity={0.8}
-            >
-              <Icon name="images-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
-              <Text style={styles.imageBtnText}>
-                {activePreviewUri ? 'Replace from Gallery' : 'Choose from Gallery'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.imageBtn, styles.cameraBtn]}
-              onPress={handleCaptureFromCamera}
-              activeOpacity={0.8}
-            >
-              <Icon name="camera-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
-              <Text style={styles.imageBtnText}>Open Camera</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 1. Product Name */}
-        <Text style={styles.label}>Product Name *</Text>
+        <Text style={styles.label}>{t('prod.name')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Masala Dosa, Samosa, Ginger Tea..."
-          placeholderTextColor="#97989C"
           value={name}
           onChangeText={setName}
+          accessibilityLabel={t('prod.name')}
         />
 
-        {/* 2. Price & Unit Row */}
-        <View style={styles.rowInputs}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.label}>Price (₹) *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 25"
-              placeholderTextColor="#97989C"
-              keyboardType="numeric"
-              value={price}
-              onChangeText={setPrice}
-            />
-          </View>
+        <Text style={styles.label}>{t('prod.nameHi')}</Text>
+        <TextInput
+          style={styles.input}
+          value={nameHi}
+          onChangeText={setNameHi}
+          accessibilityLabel={t('prod.nameHi')}
+        />
+        <Text style={styles.hint}>{t('prod.nameHiHint')}</Text>
 
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={styles.label}>Unit *</Text>
-            <TouchableOpacity
-              style={styles.unitDropdownInput}
-              onPress={() => setUnitDropdownOpen(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.dropdownSelectedText} numberOfLines={1}>
-                {unit || 'Select Unit'}
-              </Text>
-              <Icon name="chevron-down" size={17} color="#6E6F73" />
-            </TouchableOpacity>
+        <View style={styles.twoCol}>
+          <View style={styles.flex}>
+            <Text style={styles.label}>{t('prod.price')}</Text>
+            <View style={styles.moneyInput}>
+              <Text style={styles.rupee}>₹</Text>
+              <TextInput
+                style={styles.moneyText}
+                value={price}
+                onChangeText={v => setPrice(v.replace(/[^0-9.]/g, ''))}
+                keyboardType="decimal-pad"
+                accessibilityLabel={t('prod.price')}
+              />
+            </View>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.label}>{t('prod.cost')}</Text>
+            <View style={styles.moneyInput}>
+              <Text style={styles.rupee}>₹</Text>
+              <TextInput
+                style={styles.moneyText}
+                value={cost}
+                onChangeText={v => setCost(v.replace(/[^0-9.]/g, ''))}
+                keyboardType="decimal-pad"
+                accessibilityLabel={t('prod.cost')}
+              />
+            </View>
           </View>
         </View>
 
-        {/* 3. Category Dropdown Field */}
-        <Text style={styles.label}>Category *</Text>
-        <TouchableOpacity
-          style={styles.dropdownInput}
-          onPress={() => setCategoryDropdownOpen(true)}
-          activeOpacity={0.8}
-        >
-          <View style={styles.dropdownLeft}>
-            <Icon name="pricetag-outline" size={17} color="#0E6B2C" style={{ marginRight: 8 }} />
-            <Text style={styles.dropdownSelectedText}>{category || 'Select Category'}</Text>
-          </View>
-          <Icon name="chevron-down" size={19} color="#6E6F73" />
-        </TouchableOpacity>
+        <Text style={styles.label}>{t('prod.unit')}</Text>
+        <View style={styles.chips}>
+          {PRODUCT_UNITS.map(u => chip(u, unit === u, () => setUnit(u)))}
+        </View>
 
-        {/* 4. Optional Description */}
-        <Text style={styles.label}>Description (Optional)</Text>
-        <TextInput
-          style={[styles.input, styles.multilineInput]}
-          placeholder="Short notes or ingredients (e.g. Served with coconut chutney)"
-          placeholderTextColor="#97989C"
-          multiline={true}
-          numberOfLines={3}
-          textAlignVertical="top"
-          value={description}
-          onChangeText={setDescription}
-        />
-
-        {/* Save Product Action */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[styles.saveBtn, isSubmitting && styles.saveBtnDisabled]}
-          onPress={handleSaveProduct}
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ActivityIndicator color="#FFFFFF" size="small" style={{ marginRight: 8 }} />
-              <Text style={styles.saveBtnText}>
-                {isUploadingImage ? 'Uploading Image...' : 'Saving Product...'}
-              </Text>
+        {categories.length > 0 ? (
+          <>
+            <Text style={styles.label}>{t('prod.category')}</Text>
+            <View style={styles.chips}>
+              {chip(t('prod.noCategory'), category === null, () =>
+                setCategory(null),
+              )}
+              {categories.map(c =>
+                chip(c.name, category === c.id, () => setCategory(c.id)),
+              )}
             </View>
+          </>
+        ) : null}
+
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{t('prod.available')}</Text>
+          <Switch
+            value={available}
+            onValueChange={setAvailable}
+            trackColor={{ false: '#D1D5DB', true: colors.primaryLight }}
+            thumbColor={available ? colors.primary : '#F9FAFB'}
+          />
+        </View>
+
+        {existing ? (
+          <TouchableOpacity
+            style={styles.delete}
+            onPress={remove}
+            accessibilityRole="button"
+          >
+            <Text style={styles.deleteText}>{t('prod.delete')}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.primary, (saving || uploading) && styles.dim]}
+          onPress={save}
+          disabled={saving || uploading}
+          accessibilityRole="button"
+        >
+          {saving ? (
+            <ActivityIndicator color={colors.white} />
           ) : (
-            <>
-              <Icon name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.saveBtnText}>
-                {isAddMode ? 'Add Product' : 'Save Changes'}
-              </Text>
-            </>
+            <Text style={styles.primaryText}>{t('profile.save')}</Text>
           )}
         </TouchableOpacity>
-
-        {/* Delete Action (Edit Mode only) */}
-        {!isAddMode && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.deleteBtn}
-            onPress={handleDeleteProduct}
-          >
-            <Icon name="trash-outline" size={17} color="#DC2626" style={{ marginRight: 6 }} />
-            <Text style={styles.deleteBtnText}>Delete Product</Text>
-          </TouchableOpacity>
-        )}
-      </KeyboardAwareScrollView>
-
-      {/* Category Dropdown Selection Modal */}
-      <Modal
-        visible={categoryDropdownOpen}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setCategoryDropdownOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.dropdownModalCard}>
-            <View style={styles.dropdownModalHeader}>
-              <Text style={styles.dropdownModalTitle}>Select Category</Text>
-              <TouchableOpacity
-                onPress={() => setCategoryDropdownOpen(false)}
-                style={styles.dropdownModalCloseBtn}
-              >
-                <Icon name="close" size={20} color="#4A4B4F" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {EXACT_CATEGORIES.map(cat => {
-                const isSelected = category.toLowerCase() === cat.toLowerCase();
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.categoryOptionRow,
-                      isSelected && styles.categoryOptionRowActive,
-                    ]}
-                    onPress={() => {
-                      setCategory(cat);
-                      setCategoryDropdownOpen(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.catOptionLeft}>
-                      <Icon
-                        name={
-                          cat === 'Tea' ? 'cafe-outline' :
-                          cat === 'Coffee' ? 'cafe' :
-                          cat === 'Snacks' ? 'fast-food-outline' :
-                          cat === 'Tiffin' ? 'restaurant-outline' : 'cube-outline'
-                        }
-                        size={18}
-                        color={isSelected ? '#0E6B2C' : '#5F6064'}
-                        style={{ marginRight: 10 }}
-                      />
-                      <Text
-                        style={[
-                          styles.categoryOptionText,
-                          isSelected && styles.categoryOptionTextActive,
-                        ]}
-                      >
-                        {cat}
-                      </Text>
-                    </View>
-
-                    {isSelected && (
-                      <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Unit Dropdown Selection Modal */}
-      <Modal
-        visible={unitDropdownOpen}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setUnitDropdownOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.dropdownModalCard}>
-            <View style={styles.dropdownModalHeader}>
-              <Text style={styles.dropdownModalTitle}>Select Unit</Text>
-              <TouchableOpacity
-                onPress={() => setUnitDropdownOpen(false)}
-                style={styles.dropdownModalCloseBtn}
-              >
-                <Icon name="close" size={20} color="#4A4B4F" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {PRODUCT_UNITS.map(u => {
-                const isSelected = unit.toLowerCase() === u.toLowerCase();
-                return (
-                  <TouchableOpacity
-                    key={u}
-                    style={[
-                      styles.categoryOptionRow,
-                      isSelected && styles.categoryOptionRowActive,
-                    ]}
-                    onPress={() => {
-                      setUnit(u);
-                      setUnitDropdownOpen(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.catOptionLeft}>
-                      <Icon
-                        name="cube-outline"
-                        size={18}
-                        color={isSelected ? '#0E6B2C' : '#5F6064'}
-                        style={{ marginRight: 10 }}
-                      />
-                      <Text
-                        style={[
-                          styles.categoryOptionText,
-                          isSelected && styles.categoryOptionTextActive,
-                        ]}
-                      >
-                        {u}
-                      </Text>
-                    </View>
-
-                    {isSelected && (
-                      <Icon name="checkmark-circle" size={20} color="#0E6B2C" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      <CustomDialog
-        visible={dialogConfig.visible}
-        title={dialogConfig.title}
-        message={dialogConfig.message}
-        type={dialogConfig.type}
-        buttons={dialogConfig.buttons}
-        onClose={closeDialog}
-      />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E4E5E9',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E3E4E8',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  headerTitleContainer: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#013700',
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#6E6F73',
-    marginTop: 1,
-  },
-  toast: {
-    position: 'absolute',
-    top: 50,
-    left: 20,
-    right: 20,
-    backgroundColor: '#10B981',
-    borderRadius: 12,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 999,
-    elevation: 6,
-  },
-  toastText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
-    marginLeft: 10,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: Platform.OS === 'android' ? 60 : 40,
-  },
-  imageCardContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    padding: 10,
-    marginBottom: 10,
-  },
-  previewBox: {
-    width: '100%',
-    height: 96,
-    borderRadius: 8,
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  content: { padding: 20, paddingBottom: 32 },
+  photo: {
+    alignSelf: 'center',
+    width: 140,
+    height: 140,
+    borderRadius: 31,
     overflow: 'hidden',
-    backgroundColor: '#EAEBEF',
-    marginBottom: 8,
-    position: 'relative',
   },
-  previewImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imageStatusBadge: {
-    position: 'absolute',
-    bottom: 6,
-    left: 6,
-    backgroundColor: 'rgba(44, 32, 26, 0.75)',
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    flexDirection: 'row',
+  photoEmpty: {
+    flex: 1,
     alignItems: 'center',
-    gap: 4,
-  },
-  imageStatusText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  clearImageBtn: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    width: 28,
-    height: 28,
     justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 2,
-  },
-  emptyImageBox: {
-    height: 92,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#E0E1E5',
+    gap: 6,
+    borderRadius: 31,
+    borderWidth: 2,
     borderStyle: 'dashed',
-    justifyContent: 'center',
+    borderColor: colors.borderDark,
+  },
+  photoText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
+  photoBusy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(17,24,39,0.45)',
     alignItems: 'center',
-    marginBottom: 8,
-    backgroundColor: '#FFFFFF',
-  },
-  emptyImageText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#5F6064',
-    marginTop: 4,
-  },
-  emptyImageSub: {
-    fontSize: 10,
-    color: '#95969A',
-    marginTop: 1,
-  },
-  imageActionButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  imageBtn: {
-    flex: 1,
-    flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    borderRadius: 8,
-    height: 32,
   },
-  cameraBtn: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E3E4E8',
-  },
-  imageBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0E6B2C',
-  },
+  changePhoto: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  link: { fontSize: 16, fontWeight: '600', color: colors.primary },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#212226',
+    marginTop: 18,
     marginBottom: 6,
-    marginTop: 6,
-  },
-  subPillLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#6E6F73',
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  rowInputs: {
-    flexDirection: 'row',
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    paddingHorizontal: 14,
-    height: 46,
-    fontSize: 14,
-    color: '#212226',
-    marginBottom: 10,
-  },
-  dropdownInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    paddingHorizontal: 14,
-    height: 46,
-    marginBottom: 12,
-  },
-  unitDropdownInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    paddingHorizontal: 14,
-    height: 46,
-    marginBottom: 10,
-  },
-  dropdownLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dropdownSelectedText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#212226',
-  },
-  multilineInput: {
-    height: 80,
-    paddingTop: 10,
-    paddingBottom: 10,
-  },
-  pillsScroll: {
-    marginBottom: 12,
-  },
-  unitPill: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E0E1E5',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    marginRight: 8,
-  },
-  unitPillActive: {
-    backgroundColor: '#0E6B2C',
-    borderColor: '#0E6B2C',
-  },
-  unitPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#4A4B4F',
-  },
-  unitPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  saveBtn: {
-    backgroundColor: '#0E6B2C',
-    borderRadius: 12,
-    height: 48,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 10,
-    elevation: 2,
-    shadowColor: '#0E6B2C',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-  },
-  saveBtnDisabled: {
-    backgroundColor: '#AAABAF',
-  },
-  saveBtnText: {
-    color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '700',
-  },
-  deleteBtn: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
-    height: 46,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  deleteBtnText: {
-    color: '#DC2626',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  dropdownModalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    maxHeight: '60%',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-  },
-  dropdownModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E4E5E9',
-    paddingBottom: 8,
-  },
-  dropdownModalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#232428',
-  },
-  dropdownModalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  categoryOptionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    marginBottom: 4,
-  },
-  categoryOptionRowActive: {
-    backgroundColor: '#FFFFFF',
-  },
-  catOptionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  categoryOptionText: {
-    fontSize: 14,
     fontWeight: '600',
-    color: '#4A4B4F',
+    color: colors.textPrimary,
   },
-  categoryOptionTextActive: {
-    color: '#0E6B2C',
-    fontWeight: '800',
+  hint: { marginTop: 6, fontSize: 14, color: colors.textSecondary },
+  input: {
+    height: 56,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.borderDark,
+    fontSize: 18,
+    color: colors.textPrimary,
   },
+  twoCol: { flexDirection: 'row', gap: 12 },
+  moneyInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 56,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.borderDark,
+  },
+  rupee: { fontSize: 20, color: colors.textSecondary, marginRight: 4 },
+  moneyText: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    paddingVertical: 0,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipOn: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
+  },
+  chipText: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
+  chipTextOn: { color: colors.white },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 64,
+    marginTop: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  switchLabel: { fontSize: 17, color: colors.textPrimary },
+  delete: {
+    height: 52,
+    marginTop: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteText: { fontSize: 17, fontWeight: '600', color: colors.danger },
+  footer: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  primary: {
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dim: { opacity: 0.6 },
+  primaryText: { fontSize: 19, fontWeight: '700', color: colors.white },
 });

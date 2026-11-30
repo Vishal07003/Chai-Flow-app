@@ -9,7 +9,6 @@ import QuickBillingScreen from '../Screens/owner/QuickBillingScreen';
 import InvoiceDetailScreen from '../Screens/owner/InvoiceDetailScreen';
 import ProductDetailScreen from '../Screens/owner/ProductDetailScreen';
 import ReportsScreen from '../Screens/owner/ReportsScreen';
-import AddDeliveryBoyScreen from '../Screens/owner/AddDeliveryBoyScreen';
 import SettingsScreen from '../Screens/owner/SettingsScreen';
 import NotificationsScreen from '../Screens/NotificationsScreen';
 import OrderDetailsScreen from '../Screens/owner/OrderDetailsScreen';
@@ -49,7 +48,6 @@ export type OwnerStackParamList = {
   ProductDetail: { product?: any; mode?: 'add' | 'edit' } | undefined;
   Reports: undefined;
   Delivery: undefined;
-  AddDeliveryBoy: undefined;
   Notifications: undefined;
   OrderDetails: { orderId?: number | string; delivery?: any } | undefined;
   RecurringOrder:
@@ -86,7 +84,6 @@ export default function OwnerNavigator() {
       <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
       <Stack.Screen name="Delivery" component={DeliveryScreen} />
-      <Stack.Screen name="AddDeliveryBoy" component={AddDeliveryBoyScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
       <Stack.Screen name="RecurringOrder" component={RecurringOrderScreen} />
