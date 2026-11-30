@@ -7,7 +7,6 @@ export interface BillingCustomer {
   address_hi?: string;
   phone: string;
   address?: string;
-  billing_cycle_day?: number;
   created_at: string;
   total_bills: number;
   total_billed_amount: string;
@@ -86,7 +85,16 @@ export interface MonthlyInvoiceDateBlock {
   }>;
 }
 
+/** Date | product quantities | Total ₹, the same table as the bill PDF. */
+export interface Daywise {
+  products: string[];
+  rows: Array<[date: string, quantities: number[], amount: string | number]>;
+  totals: [quantities: number[], amount: string | number];
+}
+
 export interface MonthlyInvoiceBreakdown {
+  /** null when an edited bill can't be split by date; missing on older servers. */
+  daywise?: Daywise | null;
   invoice_id: number;
   invoice_number: string;
   billing_period: string;
@@ -256,7 +264,7 @@ export const billingService = {
    */
   async updateCustomer(
     customerId: number | string,
-    data: { name?: string; name_hi?: string; phone?: string; address?: string; billing_cycle_day?: number },
+    data: { name?: string; name_hi?: string; phone?: string; address?: string },
   ): Promise<BillingCustomer> {
     return apiClient.patch<BillingCustomer>(`/billing/customers/${customerId}/`, data);
   },
@@ -338,7 +346,7 @@ export const billingService = {
   },
 
   /**
-   * Get structured date-wise & order-wise breakdown for monthly invoice
+   * Get the date-wise table and order-wise breakdown for a bill
    */
   async getInvoiceBreakdown(invoiceId: number | string): Promise<MonthlyInvoiceBreakdown> {
     return apiClient.get<MonthlyInvoiceBreakdown>(`/billing/invoices/${invoiceId}/breakdown/`);

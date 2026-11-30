@@ -18,7 +18,7 @@ import BillReviewModal from '../../components/billing/BillReviewModal';
 import {
   billingService,
   BackendInvoice,
-  MonthlyInvoiceBreakdown,
+  Daywise,
 } from '../../services/billing.service';
 import { pdfService } from '../../services/pdf.service';
 import { useT } from '../../i18n/LanguageContext';
@@ -42,9 +42,8 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
   const [bill, setBill] = useState<BackendInvoice | null>(
     route.params?.invoice?.id ? route.params.invoice : null,
   );
-  const [breakdown, setBreakdown] = useState<MonthlyInvoiceBreakdown | null>(
-    null,
-  );
+  // undefined = still loading, null = show the item list instead
+  const [daywise, setDaywise] = useState<Daywise | null>();
   const [loading, setLoading] = useState(!bill);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,15 +58,18 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
       return;
     }
     try {
-      const live = await billingService.getInvoiceDetail(billId);
-      setBill(live);
-      if (live.billing_type === 'monthly') {
+      // Set together, so an edited bill never shows its old table next to the new total
+      const [live, table] = await Promise.all([
+        billingService.getInvoiceDetail(billId),
         billingService
-          .getInvoiceBreakdown(live.id)
-          .then(setBreakdown)
-          .catch(() => setBreakdown(null));
-      }
+          .getInvoiceBreakdown(billId)
+          .then(b => b.daywise ?? null)
+          .catch(() => null),
+      ]);
+      setBill(live);
+      setDaywise(table);
     } catch (err: any) {
+      setDaywise(d => d ?? null);
       AppToast.error('', err?.message || t('home.loadFailed'));
     } finally {
       setLoading(false);
@@ -299,50 +301,84 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
           ))}
         </View>
 
-        {/* Items */}
-        <Text style={styles.section}>{t('order.items')}</Text>
-        {bill.items.map(it => (
-          <View key={it.id} style={styles.itemRow}>
-            <View style={styles.flex}>
-              <Text style={styles.itemName}>{it.product_name}</Text>
-              <Text style={styles.meta}>
-                {it.quantity} × {rupees(it.unit_price)}
-              </Text>
+        {/* Date | products | Total ₹; a plain item list if the bill can't be split by date */}
+        <Text style={styles.section}>
+          {t(daywise ? 'bill.byDate' : 'order.items')}
+        </Text>
+        {daywise === undefined ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : daywise ? (
+          <ScrollView horizontal contentContainerStyle={styles.grow}>
+            <View style={styles.grow}>
+              <View style={[styles.tr, styles.trHead]}>
+                <Text style={[styles.tdDate, styles.th]}>{t('bill.date')}</Text>
+                {daywise.products.map((name, i) => (
+                  <Text
+                    key={i}
+                    style={[styles.td, styles.th]}
+                    numberOfLines={2}
+                  >
+                    {name === 'Other items' ? t('bill.otherItems') : name}
+                  </Text>
+                ))}
+                <Text style={[styles.tdTotal, styles.th]}>
+                  {t('newOrder.total')} ₹
+                </Text>
+              </View>
+              {daywise.rows.map(([day, quantities, dayTotal]) => (
+                <View key={day} style={styles.tr}>
+                  <Text style={styles.tdDate}>
+                    {new Date(`${day}T00:00:00`).toLocaleDateString(locale, {
+                      day: 'numeric',
+                      month: 'short',
+                    })}
+                  </Text>
+                  {quantities.map((q, i) => (
+                    <Text key={i} style={styles.td}>
+                      {q || '–'}
+                    </Text>
+                  ))}
+                  <Text style={styles.tdTotal}>{rupees(dayTotal)}</Text>
+                </View>
+              ))}
+              <View style={[styles.tr, styles.trTotal]}>
+                <Text style={[styles.tdDate, styles.bold]}>
+                  {t('newOrder.total')}
+                </Text>
+                {daywise.totals[0].map((q, i) => (
+                  <Text key={i} style={[styles.td, styles.bold]}>
+                    {q}
+                  </Text>
+                ))}
+                <Text style={styles.tdTotal}>{rupees(daywise.totals[1])}</Text>
+              </View>
             </View>
-            <Text style={styles.itemTotal}>{rupees(it.total_price)}</Text>
-          </View>
-        ))}
+          </ScrollView>
+        ) : (
+          bill.items.map(it => (
+            <View key={it.id} style={styles.itemRow}>
+              <View style={styles.flex}>
+                <Text style={styles.itemName}>{it.product_name}</Text>
+                <Text style={styles.meta}>
+                  {it.quantity} × {rupees(it.unit_price)}
+                </Text>
+              </View>
+              <Text style={styles.itemTotal}>{rupees(it.total_price)}</Text>
+            </View>
+          ))
+        )}
         {discount > 0 ? (
           <View style={styles.sumRow}>
             <Text style={styles.meta}>{t('bill.discount')}</Text>
             <Text style={styles.sumValue}>− {rupees(discount)}</Text>
           </View>
         ) : null}
-        <View style={styles.sumRow}>
-          <Text style={styles.sumLabel}>{t('newOrder.total')}</Text>
-          <Text style={styles.sumTotal}>{rupees(bill.grand_total)}</Text>
-        </View>
-
-        {/* Monthly bills: what was delivered each day */}
-        {breakdown?.dates?.length ? (
-          <>
-            <Text style={styles.section}>{t('bill.byDate')}</Text>
-            {breakdown.dates.map(d => (
-              <View key={d.date} style={styles.itemRow}>
-                <View style={styles.flex}>
-                  <Text style={styles.itemName}>{d.date_str}</Text>
-                  <Text style={styles.meta} numberOfLines={2}>
-                    {d.orders
-                      .flatMap(o =>
-                        o.items.map(i => `${i.product_name} ×${i.quantity}`),
-                      )
-                      .join(', ')}
-                  </Text>
-                </View>
-                <Text style={styles.itemTotal}>{rupees(d.daily_subtotal)}</Text>
-              </View>
-            ))}
-          </>
+        {/* The table already ends with a total, so repeat it only after a discount */}
+        {!daywise || discount > 0 ? (
+          <View style={styles.sumRow}>
+            <Text style={styles.sumLabel}>{t('newOrder.total')}</Text>
+            <Text style={styles.sumTotal}>{rupees(bill.grand_total)}</Text>
+          </View>
         ) : null}
 
         {/* Payments */}
@@ -560,6 +596,38 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
+  grow: { flexGrow: 1 },
+  tr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  trHead: { backgroundColor: colors.primary },
+  trTotal: { backgroundColor: colors.primaryBg },
+  th: { fontSize: 14, fontWeight: '600', color: colors.white },
+  tdDate: { width: 64, fontSize: 15, color: colors.textPrimary },
+  td: {
+    width: 72,
+    flexGrow: 1,
+    paddingLeft: 8,
+    fontSize: 15,
+    textAlign: 'right',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  tdTotal: {
+    width: 96,
+    paddingLeft: 8,
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'right',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  bold: { fontWeight: '700' },
   itemName: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
   itemTotal: {
     fontSize: 16,

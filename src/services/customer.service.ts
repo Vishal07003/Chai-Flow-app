@@ -59,7 +59,7 @@ export const customerService = {
             initials,
             avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(
               bc.name || 'Customer',
-            )}&background=8C331A&color=FFF`,
+            )}&background=0E6B2C&color=FFF`,
           };
         });
       }
@@ -89,7 +89,7 @@ export const customerService = {
         initials,
         avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(
           customer.name,
-        )}&background=8C331A&color=FFF`,
+        )}&background=0E6B2C&color=FFF`,
       };
     } catch {
       const id = Date.now().toString();
@@ -99,7 +99,7 @@ export const customerService = {
         initials,
         avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(
           customer.name,
-        )}&background=8C331A&color=FFF`,
+        )}&background=0E6B2C&color=FFF`,
       };
     }
   },
@@ -109,7 +109,6 @@ export const customerService = {
       await apiClient.patch(`/customers/${id}/`, {
         name: updates.name,
         address: updates.address,
-        billing_cycle_day: updates.billing_cycle_day,
       });
     } catch (e) {
       console.log('Update customer error:', e);
