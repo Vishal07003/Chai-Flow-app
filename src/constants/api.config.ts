@@ -11,9 +11,12 @@ export const DEVELOPMENT_API_URL = Platform.select({
   default: 'http://127.0.0.1:8000/api/v1',
 })!;
 
-// Automatically select PRODUCTION_API_URL in production (__DEV__ === false)
-// or permit explicit toggle
-export const API_BASE_URL = __DEV__ ? DEVELOPMENT_API_URL : PRODUCTION_API_URL;
+// Debug builds use the live server by default. Set to true only when a backend runs on this Mac:
+//   python manage.py runserver 0.0.0.0:8000   and   adb reverse tcp:8000 tcp:8000
+// (with it on and no local server, every request fails with "Network request failed").
+const USE_LOCAL_BACKEND = false;
+
+export const API_BASE_URL = __DEV__ && USE_LOCAL_BACKEND ? DEVELOPMENT_API_URL : PRODUCTION_API_URL;
 
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: '@chaiflow_access_token',
