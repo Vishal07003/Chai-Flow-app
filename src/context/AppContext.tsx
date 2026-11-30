@@ -185,7 +185,6 @@ export interface AppContextType {
   totalRevenue: number;
   collectionsTotal: number;
 
-  markInvoiceAsPaid: (id: string) => Promise<void> | void;
   collectInvoicePayment: (
     invoiceId: string,
     paidAmount: number,
@@ -724,26 +723,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
 
 
-  // Errors propagate to the caller so a failed payment is never shown as paid.
-  const markInvoiceAsPaid = async (id: string) => {
-    const inv = invoices.find(i => i.id === id);
-    const remainingDue =
-      inv?.pendingAmount !== undefined
-        ? inv.pendingAmount
-        : inv?.numericAmount ||
-        (inv?.amount ? parseFloat(inv.amount.replace(/[^0-9.]/g, '')) : 0);
-
-    if (remainingDue > 0) {
-      await billingService.addPayment(id, {
-        amount: remainingDue,
-        method: 'cash',
-        notes: 'Full payment settlement',
-      });
-    }
-
-    // Refresh single source of truth from backend
-    await refreshBackendData();
-  };
 
   const collectInvoicePayment = async (
     invoiceId: string,
@@ -1123,7 +1102,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         activities,
         totalRevenue,
         collectionsTotal,
-        markInvoiceAsPaid,
         collectInvoicePayment,
         updateOrderDeliveryStatus,
         assignOrderPartner,
