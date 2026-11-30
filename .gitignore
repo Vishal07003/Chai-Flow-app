@@ -73,3 +73,7 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Native C++ build output (accidentally committed from a Windows build path)
+android/app/C:/
+.cxx/
