@@ -185,11 +185,6 @@ export interface AppContextType {
   totalRevenue: number;
   collectionsTotal: number;
 
-  collectInvoicePayment: (
-    invoiceId: string,
-    paidAmount: number,
-    paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer',
-  ) => Promise<void> | void;
   updateOrderDeliveryStatus: (
     orderId: string,
     status: 'Pending' | 'Out for delivery' | 'Delivered',
@@ -724,51 +719,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
 
 
-  const collectInvoicePayment = async (
-    invoiceId: string,
-    paidAmount: number,
-    paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer',
-  ) => {
-    if (paidAmount <= 0) return;
-
-    // 1. Authoritative backend payment. Errors propagate: no 'payment received' activity for a failed payment.
-    const mappedMethod: 'cash' | 'online' =
-      paymentMethod === 'Cash' ? 'cash' : 'online';
-    await billingService.addPayment(invoiceId, {
-      amount: paidAmount,
-      method: mappedMethod,
-      notes: `Invoice payment via ${paymentMethod}`,
-    });
-
-    // 2. Synchronize all balances, invoices, customer debts & stats from backend
-    await refreshBackendData();
-
-    // 3. Add Activity and Notification (Only for Owner/Admin role)
-    if (userRole === 'ADMIN') {
-      setActivities(prev => [
-        {
-          id: `act-${Date.now()}`,
-          color: '#059669',
-          title: `Payment Collected (Invoice #${invoiceId})`,
-          subtitle: `₹${paidAmount.toLocaleString()} via [${paymentMethod}]`,
-          time: 'Just now',
-        },
-        ...prev,
-      ]);
-
-      setNotifications(prev => [
-        {
-          id: `n-${Date.now()}`,
-          title: 'Payment Received',
-          message: `₹${paidAmount.toLocaleString()} recorded for invoice #${invoiceId} via ${paymentMethod}.`,
-          time: 'Just now',
-          type: 'payment',
-          isRead: false,
-        },
-        ...prev,
-      ]);
-    }
-  };
 
 
   const updateOrderDeliveryStatus = async (
@@ -1102,7 +1052,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         activities,
         totalRevenue,
         collectionsTotal,
-        collectInvoicePayment,
         updateOrderDeliveryStatus,
         assignOrderPartner,
         paymentHistory,

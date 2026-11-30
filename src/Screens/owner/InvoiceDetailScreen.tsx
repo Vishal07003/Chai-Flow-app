@@ -1,1388 +1,643 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  TouchableOpacity,
   ScrollView,
-  Linking,
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
+  StyleSheet,
 } from 'react-native';
-import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import { Text, TextInput } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import { Header, CustomDialog } from '../../components/common';
-import { CollectPaymentModal, ReversePaymentModal, type CollectPaymentFormData } from '../../components/payment';
-import { useApp, InvoiceItem } from '../../context/AppContext';
-import { pdfService } from '../../services/pdf.service';
-import billingService, {
+import ScreenHeader from '../../components/common/ScreenHeader';
+import Sheet from '../../components/common/Sheet';
+import { appAlert } from '../../components/common/Dialog';
+import BillReviewModal from '../../components/billing/BillReviewModal';
+import {
+  billingService,
   BackendInvoice,
-  InvoiceAuditLogEntry,
   MonthlyInvoiceBreakdown,
 } from '../../services/billing.service';
-import { BillReviewModal } from '../../components/billing/BillReviewModal';
-import AppToast from '../../utils/toast';
-import { formatDateTime } from '../../utils/helpers';
+import { pdfService } from '../../services/pdf.service';
+import { useT } from '../../i18n/LanguageContext';
+import { StringKey } from '../../i18n/strings';
+import { AppToast } from '../../utils/toast';
+import { rupees, toNumber } from '../../utils/money';
+import { callPhone } from '../../utils/contact';
+import { colors } from '../../theme';
 
+type Method = 'cash' | 'upi';
+
+/**
+ * One bill: how much, how much is paid, collect the rest, share the PDF, undo a wrong payment, edit.
+ * Opens only by the bill's real id (never parsed out of the bill number).
+ */
 export default function InvoiceDetailScreen({ route, navigation }: any) {
-  const { invoice } = route.params || {};
-  const { userRole, customers, collectInvoicePayment, refreshBackendData } = useApp();
+  const { t, lang } = useT();
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const billId: number | undefined =
+    route.params?.invoiceId ?? route.params?.invoice?.id;
+  const [bill, setBill] = useState<BackendInvoice | null>(
+    route.params?.invoice?.id ? route.params.invoice : null,
+  );
+  const [breakdown, setBreakdown] = useState<MonthlyInvoiceBreakdown | null>(
+    null,
+  );
+  const [loading, setLoading] = useState(!bill);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<Method>('cash');
 
-  const mapBackendInvoiceToItem = (raw: any): InvoiceItem => {
-    if (!raw) return raw;
-    if (raw.invoice_number) {
-      const grandTotalNum = parseFloat(raw.grand_total) || 0;
-      const subtotalNum = parseFloat(raw.subtotal) || grandTotalNum;
-      const discountNum = parseFloat(raw.discount_amount || '0') || 0;
-      const paidNum = parseFloat(raw.total_paid || '0') || 0;
-      const pendingNum = parseFloat(raw.pending_amount || '0') || 0;
-      const isPaidStatus = raw.status === 'paid' || pendingNum <= 0;
-      const isPartiallyPaidStatus = !isPaidStatus && (paidNum > 0 || raw.status === 'partially_paid');
-
-      return {
-        id: String(raw.id),
-        invoiceNo: raw.invoice_number,
-        name: raw.customer_name || 'Walk-in Customer',
-        customerPhone: raw.customer_phone || '',
-        customerAddress: raw.customer_address || raw.address || '',
-        amount: `₹${grandTotalNum.toLocaleString('en-IN')}`,
-        numericAmount: grandTotalNum,
-        subtotal: subtotalNum,
-        discountAmount: discountNum,
-        paidAmount: paidNum,
-        pendingAmount: pendingNum,
-        due: isPaidStatus ? 'Paid' : `Pending ₹${pendingNum.toLocaleString('en-IN')}`,
-        date: raw.created_at ? new Date(raw.created_at).toLocaleDateString() : 'Today',
-        createdAt: raw.finalized_at || raw.created_at || undefined,
-        status: isPaidStatus ? 'PAID' : isPartiallyPaidStatus ? 'PARTIALLY_PAID' : 'PENDING',
-        isOverdue: Boolean(raw.is_overdue),
-        deliveryStatus: isPaidStatus ? 'Delivered' : 'Pending',
-        items: (raw.items || []).map((it: any) => ({
-          id: String(it.id),
-          product_id: it.product || it.product_id || null,
-          name: it.product_name,
-          qty: it.quantity,
-          price: parseFloat(it.unit_price) || 0,
-        })),
-        notes: raw.notes || '',
-      };
+  const load = useCallback(async () => {
+    if (billId == null) {
+      setLoading(false);
+      return;
     }
-    return raw;
-  };
-
-  const [currentOrder, setCurrentOrder] = useState<InvoiceItem>(
-    mapBackendInvoiceToItem(invoice) || {
-      id: 'inv-1',
-      invoiceNo: 'ORD-2026-001',
-      name: 'Customer',
-      customerAddress: '',
-      customerPhone: '',
-      amount: '₹0',
-      numericAmount: 0,
-      due: 'Pending',
-      date: 'Today',
-      isOverdue: false,
-      status: 'PENDING',
-      deliveryStatus: 'Pending',
-      items: [],
-      subtotal: 0,
-      tax: 0,
-      notes: '',
-    },
-  );
-
-  const [rawInvoiceData, setRawInvoiceData] = useState<BackendInvoice | null>(
-    invoice && invoice.invoice_number ? invoice : null
-  );
-  const [monthlyBreakdown, setMonthlyBreakdown] = useState<MonthlyInvoiceBreakdown | null>(null);
-  const [isEditBillVisible, setIsEditBillVisible] = useState<boolean>(false);
-  const [isCollectPaymentVisible, setIsCollectPaymentVisible] = useState<boolean>(false);
-  const [reverseModalVisible, setReverseModalVisible] = useState<boolean>(false);
-  const [selectedPaymentForReverse, setSelectedPaymentForReverse] = useState<{
-    id: number;
-    amount: string | number;
-    received_at?: string;
-    allocations?: any[];
-  } | null>(null);
-  const [isPdfLoading, setIsPdfLoading] = useState<boolean>(false);
-  const [isExcelLoading, setIsExcelLoading] = useState<boolean>(false);
-  const [pdfActionType, setPdfActionType] = useState<string>('');
-
-  const rawInvoiceId = invoice?.id || invoice?.invoice_number || route.params?.invoiceId;
-
-  // Custom Dialog State
-  const [dialogConfig, setDialogConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message?: string;
-    type?: 'confirm' | 'danger' | 'info' | 'warning' | 'success';
-    buttons?: Array<{
-      text: string;
-      style?: 'default' | 'cancel' | 'destructive';
-      onPress?: () => void;
-    }>;
-  }>({
-    visible: false,
-    title: '',
-  });
-
-  const closeDialog = () => setDialogConfig(prev => ({ ...prev, visible: false }));
-
-  // Live fetch to prevent stale invoice status & fetch monthly breakdown if applicable
-  const fetchLiveInvoice = useCallback(async () => {
-    if (!rawInvoiceId) return;
     try {
-      const cleanId = String(rawInvoiceId).replace(/[^0-9]/g, '');
-      const live: BackendInvoice = await billingService.getInvoiceDetail(cleanId || rawInvoiceId);
-      if (live) {
-        setRawInvoiceData(live);
-        setCurrentOrder(mapBackendInvoiceToItem(live));
-
-        // If it's a monthly consolidated invoice, fetch detailed breakdown
-        if (live.billing_type === 'monthly') {
-          billingService
-            .getInvoiceBreakdown(live.id)
-            .then(bd => setMonthlyBreakdown(bd))
-            .catch(err => console.log('Error fetching monthly breakdown:', err));
-        }
+      const live = await billingService.getInvoiceDetail(billId);
+      setBill(live);
+      if (live.billing_type === 'monthly') {
+        billingService
+          .getInvoiceBreakdown(live.id)
+          .then(setBreakdown)
+          .catch(() => setBreakdown(null));
       }
-    } catch (err) {
-      console.log('Error fetching live invoice detail:', err);
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('home.loadFailed'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-  }, [rawInvoiceId]);
+  }, [billId, t]);
 
-  useEffect(() => {
-    fetchLiveInvoice();
-    const unsubscribe = navigation.addListener?.('focus', () => {
-      fetchLiveInvoice();
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  if (loading || !bill) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="" showBack hideBell />
+        {loading ? (
+          <ActivityIndicator
+            style={styles.loader}
+            size="large"
+            color={colors.primary}
+          />
+        ) : (
+          <Text style={styles.empty}>{t('home.loadFailed')}</Text>
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  const pending = toNumber(bill.pending_amount);
+  const discount = toNumber(bill.discount_amount);
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
     });
-    return unsubscribe;
-  }, [navigation, fetchLiveInvoice]);
+  const status =
+    bill.status === 'paid'
+      ? {
+          label: t('cust.billPaid'),
+          color: colors.primary,
+          bg: colors.primaryBg,
+        }
+      : bill.status === 'partially_paid'
+      ? { label: t('cust.billPart'), color: '#B45309', bg: '#FFFBEB' }
+      : { label: t('cust.billUnpaid'), color: '#B91C1C', bg: '#FEF2F2' };
 
-  const isAdmin = userRole === 'ADMIN';
-  const orderIdDisplay = currentOrder.invoiceNo || `INV-${currentOrder.id}`;
-  const isPaid = currentOrder.status === 'PAID';
-  const isPartiallyPaid = currentOrder.status === 'PARTIALLY_PAID';
-  const isMonthly = rawInvoiceData?.billing_type === 'monthly';
-
-  // Derived Financials directly from authoritative backend data
-  const billTotalNum = rawInvoiceData
-    ? parseFloat(rawInvoiceData.grand_total) || 0
-    : currentOrder.numericAmount || 0;
-  const receivedNum = rawInvoiceData
-    ? parseFloat(rawInvoiceData.total_paid) || 0
-    : currentOrder.paidAmount || 0;
-  const remainingNum = rawInvoiceData
-    ? parseFloat(rawInvoiceData.pending_amount) || 0
-    : currentOrder.pendingAmount !== undefined
-    ? currentOrder.pendingAmount
-    : Math.max(0, billTotalNum - receivedNum);
-
-  const subtotalNum = rawInvoiceData
-    ? parseFloat(rawInvoiceData.subtotal) || billTotalNum
-    : currentOrder.subtotal || billTotalNum;
-  const discountNum = rawInvoiceData
-    ? parseFloat(rawInvoiceData.discount_amount || '0') || 0
-    : currentOrder.discountAmount || 0;
-
-  // Save edited bill handler
-  const handleSaveEditedBill = async (payload: {
-    items: Array<{ product_id: number | null; product_name: string; quantity: number; unit_price: string }>;
-    discount_amount: string;
-    notes: string;
-    due_date: string | null;
-    reason?: string;
-  }) => {
-    const cleanId = String(rawInvoiceData?.id || currentOrder.id).replace(/[^0-9]/g, '');
-    await billingService.editBill(cleanId, payload);
-    AppToast.success('Bill Updated', 'Invoice modifications saved successfully.');
-    fetchLiveInvoice();
-    refreshBackendData();
+  const openPay = () => {
+    setAmount(String(Math.round(pending * 100) / 100));
+    setMethod('cash');
+    setPayOpen(true);
   };
 
-  const handleCallCustomer = () => {
-    const phone = currentOrder.customerPhone;
-    if (phone) {
-      Linking.openURL(`tel:${phone}`).catch(() => {
-        AppToast.error('Error', 'Unable to initiate phone call.');
-      });
-    }
-  };
-
-  // Record Payment Confirmation via Reusable CollectPaymentModal
-  const handleConfirmRecordPayment = async (data: CollectPaymentFormData) => {
-    const cleanId = String(rawInvoiceData?.id || currentOrder.id).replace(/[^0-9]/g, '');
+  const collect = async () => {
+    const value = parseFloat(amount);
+    if (!value || value <= 0) return AppToast.error('', t('pay.invalid'));
+    setBusy(true);
     try {
-      await collectInvoicePayment(cleanId, data.amount, 'Cash');
-      setIsCollectPaymentVisible(false);
+      await billingService.addPayment(bill.id, {
+        amount: value,
+        method: method === 'cash' ? 'cash' : 'online',
+      });
+      setPayOpen(false);
       AppToast.success(
-        'Payment Recorded',
-        `₹${data.amount.toLocaleString('en-IN')} cash payment recorded successfully.`
+        t('pay.saved', { amount: rupees(value), name: bill.customer_name }),
       );
-      await fetchLiveInvoice();
-      refreshBackendData();
+      load();
     } catch (err: any) {
-      AppToast.error('Payment Failed', err?.message || 'Could not record payment.');
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setBusy(false);
     }
   };
 
-  // Reverse Payment Handler
-  const handleConfirmReversePayment = async (reason: string) => {
-    if (!selectedPaymentForReverse) return;
-    try {
-      await billingService.reversePayment(selectedPaymentForReverse.id, reason);
-      setReverseModalVisible(false);
-      setSelectedPaymentForReverse(null);
-      AppToast.success('Payment Reversed', 'Payment allocation safely undone and invoice balance updated.');
-      await fetchLiveInvoice();
-      refreshBackendData();
-    } catch (err: any) {
-      AppToast.error('Reversal Failed', err?.message || 'Could not reverse payment.');
-      throw err;
-    }
-  };
-
-  // PDF Handlers: Download, Share, & Excel
-  const handleDownloadPdf = async () => {
-    if (isPdfLoading) return;
-    try {
-      setIsPdfLoading(true);
-      setPdfActionType('Downloading PDF...');
-      const cleanId = String(currentOrder.id).replace(/[^0-9]/g, '') || currentOrder.id;
-      const res = await pdfService.downloadInvoicePdf(cleanId, currentOrder.invoiceNo);
-      setDialogConfig({
-        visible: true,
-        title: 'PDF Downloaded ✅',
-        message: `Invoice saved successfully to Downloads:\n${res.filename}`,
-        type: 'success',
-        buttons: [
-          {
-            text: 'Open PDF',
-            onPress: () => {
-              closeDialog();
-              pdfService.openInvoicePdf(cleanId, currentOrder.invoiceNo).catch(err => {
-                setDialogConfig({
-                  visible: true,
-                  title: 'Unable to Open',
-                  message: err.message || 'No app available to open PDF.',
-                  type: 'warning',
-                  buttons: [{ text: 'OK', onPress: closeDialog }],
-                });
-              });
-            },
+  const undo = (paymentId: number, paid: string) =>
+    appAlert(
+      t('bill.undoTitle'),
+      t('bill.undoWhy', { amount: rupees(paid) }),
+      [
+        ...(
+          ['bill.wrongAmount', 'bill.twice', 'bill.otherReason'] as StringKey[]
+        ).map(reason => ({
+          text: t(reason),
+          style: 'destructive' as const,
+          onPress: async () => {
+            try {
+              // Saved in English so the owner's records read the same in any language.
+              await billingService.reversePayment(
+                paymentId,
+                reason === 'bill.otherReason'
+                  ? 'Other'
+                  : reason === 'bill.twice'
+                  ? 'Entered twice'
+                  : 'Wrong amount',
+              );
+              AppToast.success(t('bill.undone'));
+              load();
+            } catch (err: any) {
+              AppToast.error('', err?.message || t('toast.failed'));
+            }
           },
-          { text: 'OK', onPress: closeDialog },
-        ],
-      });
-    } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Download Failed',
-        message: err.message || 'Unable to download invoice PDF from server.',
-        type: 'warning',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-    } finally {
-      setIsPdfLoading(false);
-      setPdfActionType('');
-    }
-  };
+        })),
+        { text: t('common.cancel'), style: 'cancel' as const },
+      ],
+      { tone: 'danger' },
+    );
 
-  const handleSharePdf = async () => {
-    if (isPdfLoading) return;
+  const share = async () => {
+    setBusy(true);
     try {
-      setIsPdfLoading(true);
-      setPdfActionType('Preparing PDF for Sharing...');
-      const cleanId = String(currentOrder.id).replace(/[^0-9]/g, '') || currentOrder.id;
-      await pdfService.shareInvoicePdf(cleanId, currentOrder.invoiceNo);
+      await pdfService.shareInvoicePdf(bill.id, bill.invoice_number);
     } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Share Failed',
-        message: err.message || 'Unable to share invoice PDF.',
-        type: 'warning',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
+      AppToast.error('', err?.message || t('toast.failed'));
     } finally {
-      setIsPdfLoading(false);
-      setPdfActionType('');
-    }
-  };
-
-  const handleExportExcel = async () => {
-    if (isExcelLoading) return;
-    try {
-      setIsExcelLoading(true);
-      const cleanId = String(currentOrder.id).replace(/[^0-9]/g, '') || currentOrder.id;
-      const res = await pdfService.downloadInvoiceExcel(cleanId, currentOrder.invoiceNo);
-      setDialogConfig({
-        visible: true,
-        title: 'Excel Exported ✅',
-        message: `Monthly Invoice Excel saved successfully to Downloads:\n${res.filename}`,
-        type: 'success',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-    } catch (err: any) {
-      setDialogConfig({
-        visible: true,
-        title: 'Export Failed',
-        message: err.message || 'Unable to export Excel statement from server.',
-        type: 'warning',
-        buttons: [{ text: 'OK', onPress: closeDialog }],
-      });
-    } finally {
-      setIsExcelLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* 1. INVOICE HEADER (Back Button, Invoice Number, Payment Status Pill) */}
-      <Header
-        title={orderIdDisplay}
-        showBack={true}
-        showNotification={false}
+    <SafeAreaView
+      style={styles.screen}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
+      <ScreenHeader
+        title={t('bill.title', { n: bill.invoice_number })}
+        showBack
+        hideBell
       />
-
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
       >
-        {/* 2. BILL SUMMARY CARD (Final Bill Amount, Amount Received, Remaining Balance, Payment Status) */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryTopRow}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.summaryCardSubtitle}>
-                {isMonthly ? `MONTHLY INVOICE (${rawInvoiceData?.billing_period || ''})` : 'BILL SUMMARY'}
-              </Text>
-              <Text style={styles.invoiceNumberHeading}>{orderIdDisplay}</Text>
-            </View>
-
-            {/* Payment Status Pill */}
-            <View
-              style={[
-                styles.statusBadge,
-                isPaid
-                  ? styles.badgePaid
-                  : isPartiallyPaid
-                  ? styles.badgePartiallyPaid
-                  : styles.badgeUnpaid,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  isPaid
-                    ? styles.badgeTextPaid
-                    : isPartiallyPaid
-                    ? styles.badgeTextPartiallyPaid
-                    : styles.badgeTextUnpaid,
-                ]}
-              >
-                {isPaid ? 'PAID' : isPartiallyPaid ? 'PARTIALLY PAID' : 'UNPAID'}
-              </Text>
-            </View>
-          </View>
-
-          {/* 3 Metric Summary Grid */}
-          <View style={styles.summaryMetricsGrid}>
-            <View style={styles.summaryMetricCol}>
-              <Text style={styles.summaryMetricLabel}>FINAL BILL AMOUNT</Text>
-              <Text style={styles.summaryMetricVal}>
-                ₹{billTotalNum.toLocaleString('en-IN')}
-              </Text>
-            </View>
-
-            <View style={styles.summaryMetricCol}>
-              <Text style={styles.summaryMetricLabel}>AMOUNT RECEIVED</Text>
-              <Text style={[styles.summaryMetricVal, { color: '#059669' }]}>
-                ₹{receivedNum.toLocaleString('en-IN')}
-              </Text>
-            </View>
-
-            <View style={[styles.summaryMetricCol, { borderRightWidth: 0 }]}>
-              <Text style={styles.summaryMetricLabel}>REMAINING BALANCE</Text>
-              <Text
-                style={[
-                  styles.summaryMetricVal,
-                  { color: remainingNum > 0 ? '#DC2626' : '#059669', fontWeight: '800' },
-                ]}
-              >
-                ₹{remainingNum.toLocaleString('en-IN')}
-              </Text>
-            </View>
-          </View>
-
-          {/* ACTION BUTTONS: Edit Invoice | Record Payment | Download PDF | Share Invoice */}
-          <View style={styles.actionButtonsContainer}>
-            {/* Row 1: Primary Action Buttons */}
-            <View style={styles.primaryActionsRow}>
-              {isAdmin && !isMonthly && (
-                <TouchableOpacity
-                  style={styles.editBillBtn}
-                  onPress={() => setIsEditBillVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <Icon name="create-outline" size={15} color="#0E6B2C" style={{ marginRight: 4 }} />
-                  <Text style={styles.editBillBtnText}>Edit Invoice</Text>
-                </TouchableOpacity>
-              )}
-
-              {!isPaid && (
-                <TouchableOpacity
-                  style={styles.recordPaymentBtn}
-                  onPress={() => setIsCollectPaymentVisible(true)}
-                  activeOpacity={0.85}
-                >
-                  <Icon name="cash-outline" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
-                  <Text style={styles.recordPaymentBtnText}>Record Payment</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Row 2: Document / Export Actions */}
-            <View style={styles.pdfActionsRow}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[styles.pdfBtn, isPdfLoading && styles.pdfBtnDisabled]}
-                onPress={handleDownloadPdf}
-                disabled={isPdfLoading}
-              >
-                <Icon name="download-outline" size={15} color="#0E6B2C" />
-                <Text style={styles.pdfBtnText}>Download PDF</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[styles.pdfBtn, isPdfLoading && styles.pdfBtnDisabled]}
-                onPress={handleSharePdf}
-                disabled={isPdfLoading}
-              >
-                <Icon name="share-social-outline" size={15} color="#0E6B2C" />
-                <Text style={styles.pdfBtnText}>Share Invoice</Text>
-              </TouchableOpacity>
-
-              {isMonthly && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={[styles.pdfBtn, isExcelLoading && styles.pdfBtnDisabled]}
-                  onPress={handleExportExcel}
-                  disabled={isExcelLoading}
-                >
-                  <Icon name="document-text-outline" size={15} color="#059669" />
-                  <Text style={[styles.pdfBtnText, { color: '#059669' }]}>Excel</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {isPdfLoading && (
-              <Text style={styles.pdfLoadingText}>⏳ {pdfActionType}</Text>
-            )}
-            {isExcelLoading && (
-              <Text style={styles.pdfLoadingText}>⏳ Generating Excel statement...</Text>
-            )}
-          </View>
-        </View>
-
-        {/* 3. CUSTOMER DETAILS */}
         <TouchableOpacity
-          activeOpacity={0.88}
-          style={styles.sectionCard}
-          onPress={() => {
-            const cust = customers.find(
-              (c: any) => c.name.toLowerCase() === currentOrder.name.toLowerCase(),
-            ) || {
-              id: `c_${currentOrder.id}`,
-              name: currentOrder.name,
-              address: currentOrder.customerAddress || 'Local Market Area',
-              amount: remainingNum,
-              deliveryStatus: 'Active Customer',
-              hasDot: true,
-              isOverdue: currentOrder.isOverdue || false,
-            };
-            navigation.navigate('CustomerDetail', { customer: cust });
-          }}
+          style={styles.customer}
+          onPress={() =>
+            bill.customer &&
+            navigation.navigate('CustomerDetail', { customerId: bill.customer })
+          }
+          activeOpacity={0.7}
+          accessibilityRole="button"
         >
-          <View style={styles.customerHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styles.sectionTitleLabel}>CUSTOMER DETAILS</Text>
-                <Icon name="chevron-forward" size={13} color="#0E6B2C" style={{ marginLeft: 3 }} />
-              </View>
-              <Text style={styles.customerName}>{currentOrder.name}</Text>
-              {Boolean(currentOrder.customerPhone) && (
-                <Text style={styles.customerAddress}>📞 {currentOrder.customerPhone}</Text>
-              )}
-              {Boolean(currentOrder.customerAddress) && (
-                <Text style={styles.customerAddress}>📍 {currentOrder.customerAddress}</Text>
-              )}
-            </View>
-
-            {Boolean(currentOrder.customerPhone) && (
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={styles.callBtn}
-                onPress={handleCallCustomer}
-              >
-                <Icon name="call" size={14} color="#FFFFFF" />
-                <Text style={styles.callBtnText}>Call</Text>
-              </TouchableOpacity>
-            )}
+          <View style={styles.flex}>
+            <Text style={styles.customerName}>{bill.customer_name}</Text>
+            <Text style={styles.meta}>
+              {date(bill.created_at)}
+              {bill.billing_period ? `  ·  ${bill.billing_period}` : ''}
+            </Text>
+          </View>
+          <View style={[styles.pill, { backgroundColor: status.bg }]}>
+            <Text style={[styles.pillText, { color: status.color }]}>
+              {status.label}
+            </Text>
           </View>
         </TouchableOpacity>
 
-        {/* 4. INVOICE ITEMS */}
-        {isMonthly && monthlyBreakdown?.dates && monthlyBreakdown.dates.length > 0 ? (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitleLabel}>DELIVERY BREAKDOWN BY DATE</Text>
-            {monthlyBreakdown.dates.map((dateBlock, dIdx) => (
-              <View key={dateBlock.date || dIdx} style={styles.dateBlockCard}>
-                <View style={styles.dateBlockHeader}>
-                  <Icon name="calendar-outline" size={14} color="#0E6B2C" style={{ marginRight: 6 }} />
-                  <Text style={styles.dateBlockTitle}>{dateBlock.date_str}</Text>
-                </View>
-
-                {dateBlock.orders.map((ord, oIdx) => (
-                  <View key={ord.order_id || oIdx} style={styles.orderBreakdownRow}>
-                    <View style={styles.orderBadgeRow}>
-                      <Text style={styles.orderNumberTag}>Order {ord.order_number}</Text>
-                      {Boolean(ord.time_str) && <Text style={styles.orderTimeTag}>{ord.time_str}</Text>}
-                    </View>
-
-                    {ord.items.map((it, itIdx) => (
-                      <View key={itIdx} style={styles.breakdownItemRow}>
-                        <Text style={styles.breakdownItemName} numberOfLines={1}>
-                          {it.product_name}
-                        </Text>
-                        <Text style={styles.breakdownItemQty}>
-                          {it.quantity} × ₹{Number(it.unit_price).toFixed(0)}
-                        </Text>
-                        <Text style={styles.breakdownItemAmount}>
-                          ₹{Number(it.line_amount).toFixed(0)}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ))}
-
-                {/* Daily Subtotal */}
-                <View style={styles.dailySubtotalRow}>
-                  <Text style={styles.dailySubtotalLabel}>Daily Subtotal ({dateBlock.daily_total_quantity} units):</Text>
-                  <Text style={styles.dailySubtotalValue}>₹{Number(dateBlock.daily_subtotal).toFixed(0)}</Text>
-                </View>
-              </View>
-            ))}
+        {/* Money */}
+        <Text style={styles.label}>{t('bill.total')}</Text>
+        <Text style={styles.total}>{rupees(bill.grand_total)}</Text>
+        <View style={styles.moneyRow}>
+          <View style={styles.flex}>
+            <Text style={styles.label}>{t('bill.paid')}</Text>
+            <Text style={styles.money}>{rupees(bill.total_paid)}</Text>
           </View>
-        ) : (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitleLabel}>INVOICE ITEMS</Text>
-            {currentOrder.items && currentOrder.items.length > 0 ? (
-              currentOrder.items.map((item, idx) => (
-                <View key={item.id || idx.toString()} style={styles.itemRow}>
-                  <View style={styles.itemLeft}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    <Text style={styles.itemQtyPrice}>
-                      {item.qty} × ₹{item.price}
-                    </Text>
-                  </View>
-                  <Text style={styles.itemTotal}>
-                    ₹{(item.qty * item.price).toLocaleString('en-IN')}
-                  </Text>
-                </View>
-              ))
-            ) : (
-              <View style={styles.itemRow}>
-                <Text style={styles.itemName}>Consolidated Order Items</Text>
-                <Text style={styles.itemTotal}>₹{billTotalNum.toLocaleString('en-IN')}</Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* 5. PAYMENT SUMMARY */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitleLabel}>PAYMENT SUMMARY</Text>
-
-          <View style={styles.calcRow}>
-            <Text style={styles.calcLabel}>Subtotal</Text>
-            <Text style={styles.calcVal}>₹{subtotalNum.toLocaleString('en-IN')}</Text>
-          </View>
-
-          {discountNum > 0 ? (
-            <View style={styles.calcRow}>
-              <Text style={[styles.calcLabel, { color: '#059669', fontWeight: '700' }]}>Discount</Text>
-              <Text style={[styles.calcVal, { color: '#059669', fontWeight: '800' }]}>
-                - ₹{discountNum.toLocaleString('en-IN')}
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={[styles.calcRow, { borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 6, marginTop: 4 }]}>
-            <Text style={[styles.calcLabel, { fontWeight: '800', color: '#111827' }]}>Final Bill Amount</Text>
-            <Text style={[styles.calcVal, { fontWeight: '900', color: '#0E6B2C' }]}>
-              ₹{billTotalNum.toLocaleString('en-IN')}
-            </Text>
-          </View>
-
-          <View style={styles.calcRow}>
-            <Text style={styles.calcLabel}>Amount Received</Text>
-            <Text style={[styles.calcVal, { color: '#059669', fontWeight: '700' }]}>
-              ₹{receivedNum.toLocaleString('en-IN')}
-            </Text>
-          </View>
-
-          <View style={[styles.calcRow, { borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 6, marginTop: 4 }]}>
-            <Text style={[styles.calcLabel, { color: remainingNum > 0 ? '#DC2626' : '#059669', fontWeight: '800' }]}>
-              Remaining Balance
-            </Text>
-            <Text style={[styles.calcVal, { color: remainingNum > 0 ? '#DC2626' : '#059669', fontWeight: '900' }]}>
-              ₹{remainingNum.toLocaleString('en-IN')}
+          <View style={[styles.flex, styles.colDivider]}>
+            <Text style={styles.label}>{t('bill.left')}</Text>
+            <Text style={[styles.money, pending > 0 && styles.due]}>
+              {rupees(pending)}
             </Text>
           </View>
         </View>
 
-        {/* 6. PAYMENT HISTORY (Payment date/time, amount, allocations, and reversal status) */}
-        {((rawInvoiceData?.allocations && rawInvoiceData.allocations.length > 0) ||
-          (rawInvoiceData?.payments && rawInvoiceData.payments.length > 0)) && (
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionTitleRow}>
-              <Icon name="receipt-outline" size={15} color="#0E6B2C" style={{ marginRight: 5 }} />
-              <Text style={styles.sectionTitleLabel}>PAYMENT HISTORY</Text>
+        {pending > 0 ? (
+          <TouchableOpacity
+            style={styles.primary}
+            onPress={openPay}
+            accessibilityRole="button"
+          >
+            <Icon name="cash-outline" size={24} color={colors.white} />
+            <Text style={styles.primaryText}>{t('cust.collect')}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <View style={styles.actions}>
+          {[
+            {
+              icon: 'share-social-outline',
+              label: t('bill.share'),
+              onPress: share,
+            },
+            ...(bill.customer_phone
+              ? [
+                  {
+                    icon: 'call-outline',
+                    label: t('common.call'),
+                    onPress: () => callPhone(bill.customer_phone),
+                  },
+                ]
+              : []),
+            {
+              icon: 'create-outline',
+              label: t('bill.edit'),
+              onPress: () => setEditOpen(true),
+            },
+          ].map(a => (
+            <TouchableOpacity
+              key={a.label}
+              style={styles.action}
+              onPress={a.onPress}
+              disabled={busy}
+              accessibilityRole="button"
+            >
+              <Icon name={a.icon} size={22} color={colors.primary} />
+              <Text style={styles.actionText} numberOfLines={1}>
+                {a.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Items */}
+        <Text style={styles.section}>{t('order.items')}</Text>
+        {bill.items.map(it => (
+          <View key={it.id} style={styles.itemRow}>
+            <View style={styles.flex}>
+              <Text style={styles.itemName}>{it.product_name}</Text>
+              <Text style={styles.meta}>
+                {it.quantity} × {rupees(it.unit_price)}
+              </Text>
             </View>
-
-            {/* If PaymentAllocations exist (authoritative invoice allocations) */}
-            {rawInvoiceData?.allocations && rawInvoiceData.allocations.length > 0 ? (
-              rawInvoiceData.allocations.map((alloc, idx) => {
-                const isReversed = Boolean(
-                  (alloc as any).is_reversed ||
-                  (alloc as any).status === 'reversed' ||
-                  (alloc.notes && alloc.notes.toLowerCase().includes('reversed'))
-                );
-
-                return (
-                  <View key={alloc.id || idx} style={styles.paymentHistoryItem}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View style={[styles.paymentDot, isReversed && styles.paymentDotReversed]} />
-                      <View>
-                        <Text style={[styles.paymentHistoryAmount, isReversed && styles.paymentAmountReversed]}>
-                          {isReversed ? '-' : '+'} ₹{parseFloat(alloc.allocated_amount || '0').toLocaleString('en-IN')}
-                        </Text>
-                        <Text style={styles.paymentHistoryDate}>
-                          {alloc.allocated_at ? formatDateTime(alloc.allocated_at) : 'Date N/A'}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View
-                        style={[
-                          styles.allocationPill,
-                          isReversed ? styles.allocationPillReversed : styles.allocationPillActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.allocationPillText,
-                            isReversed ? styles.allocationTextReversed : styles.allocationTextActive,
-                          ]}
-                        >
-                          {isReversed ? 'Reversed' : `Allocated to ${alloc.invoice_number || orderIdDisplay}`}
-                        </Text>
-                      </View>
-
-                      {/* Reverse Payment Action: Only shown for active non-reversed payments */}
-                      {!isReversed && (
-                        <TouchableOpacity
-                          style={styles.reverseActionBtn}
-                          onPress={() => {
-                            setSelectedPaymentForReverse({
-                              id: alloc.payment,
-                              amount: alloc.allocated_amount,
-                              received_at: alloc.allocated_at,
-                              allocations: [
-                                {
-                                  invoice_number: alloc.invoice_number || orderIdDisplay,
-                                  allocated_amount: alloc.allocated_amount,
-                                },
-                              ],
-                            });
-                            setReverseModalVisible(true);
-                          }}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <Icon name="arrow-undo-outline" size={13} color="#DC2626" />
-                          <Text style={styles.reverseActionBtnText}>Reverse</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                );
-              })
-            ) : (
-              /* Fallback direct payments */
-              rawInvoiceData?.payments.map((p, idx) => {
-                const isReversed = Boolean(
-                  (p as any).is_reversed ||
-                  (p as any).status === 'reversed' ||
-                  (p.notes && p.notes.toLowerCase().includes('reversed'))
-                );
-
-                return (
-                  <View key={p.id || idx} style={styles.paymentHistoryItem}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View style={[styles.paymentDot, isReversed && styles.paymentDotReversed]} />
-                      <View>
-                        <Text style={[styles.paymentHistoryAmount, isReversed && styles.paymentAmountReversed]}>
-                          {isReversed ? '-' : '+'} ₹{parseFloat(p.amount || '0').toLocaleString('en-IN')}
-                        </Text>
-                        <Text style={styles.paymentHistoryDate}>
-                          {p.received_at ? formatDateTime(p.received_at) : 'Date N/A'}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View
-                        style={[
-                          styles.allocationPill,
-                          isReversed ? styles.allocationPillReversed : styles.allocationPillActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.allocationPillText,
-                            isReversed ? styles.allocationTextReversed : styles.allocationTextActive,
-                          ]}
-                        >
-                          {isReversed ? 'Reversed' : `Allocated to ${orderIdDisplay}`}
-                        </Text>
-                      </View>
-
-                      {/* Reverse Payment Action: Only shown for active non-reversed payments */}
-                      {!isReversed && (
-                        <TouchableOpacity
-                          style={styles.reverseActionBtn}
-                          onPress={() => {
-                            setSelectedPaymentForReverse({
-                              id: p.id,
-                              amount: p.amount,
-                              received_at: p.received_at,
-                              allocations: [
-                                {
-                                  invoice_number: orderIdDisplay,
-                                  allocated_amount: p.amount,
-                                },
-                              ],
-                            });
-                            setReverseModalVisible(true);
-                          }}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <Icon name="arrow-undo-outline" size={13} color="#DC2626" />
-                          <Text style={styles.reverseActionBtnText}>Reverse</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                );
-              })
-            )}
+            <Text style={styles.itemTotal}>{rupees(it.total_price)}</Text>
           </View>
-        )}
+        ))}
+        {discount > 0 ? (
+          <View style={styles.sumRow}>
+            <Text style={styles.meta}>{t('bill.discount')}</Text>
+            <Text style={styles.sumValue}>− {rupees(discount)}</Text>
+          </View>
+        ) : null}
+        <View style={styles.sumRow}>
+          <Text style={styles.sumLabel}>{t('newOrder.total')}</Text>
+          <Text style={styles.sumTotal}>{rupees(bill.grand_total)}</Text>
+        </View>
 
-        {/* 7. EXISTING AUDIT HISTORY (Immutable modification record) */}
-        {rawInvoiceData?.audit_logs && rawInvoiceData.audit_logs.length > 0 && (
-          <View style={styles.sectionCard}>
-            <View style={styles.auditHeaderRow}>
-              <Icon name="time" size={15} color="#0E6B2C" style={{ marginRight: 6 }} />
-              <Text style={styles.sectionTitleLabel}>BILL AUDIT HISTORY</Text>
-            </View>
-            <Text style={styles.auditSubtitle}>
-              Immutable record of all modifications to this bill.
-            </Text>
-
-            {rawInvoiceData.audit_logs.map((log: InvoiceAuditLogEntry, idx: number) => (
-              <View key={log.id || idx} style={styles.auditLogRow}>
-                <View style={styles.auditLogDot} />
-                <View style={styles.auditLogContent}>
-                  <View style={styles.auditLogTop}>
-                    <Text style={styles.auditLogUser}>{log.edited_by_name || 'Owner'}</Text>
-                    <Text style={styles.auditLogTime}>
-                      {log.created_at ? formatDateTime(log.created_at) : 'Recently'}
-                    </Text>
-                  </View>
-
-                  <View style={styles.auditTotalChangeRow}>
-                    <Text style={styles.auditPrevTotal}>₹{log.previous_total}</Text>
-                    <Icon name="arrow-forward" size={12} color="#0E6B2C" style={{ marginHorizontal: 6 }} />
-                    <Text style={styles.auditNextTotal}>₹{log.updated_total}</Text>
-                  </View>
-
-                  {Boolean(log.reason) && (
-                    <Text style={styles.auditReasonText}>
-                      Reason: <Text style={{ fontStyle: 'italic', color: '#374151' }}>"{log.reason}"</Text>
-                    </Text>
-                  )}
+        {/* Monthly bills: what was delivered each day */}
+        {breakdown?.dates?.length ? (
+          <>
+            <Text style={styles.section}>{t('bill.byDate')}</Text>
+            {breakdown.dates.map(d => (
+              <View key={d.date} style={styles.itemRow}>
+                <View style={styles.flex}>
+                  <Text style={styles.itemName}>{d.date_str}</Text>
+                  <Text style={styles.meta} numberOfLines={2}>
+                    {d.orders
+                      .flatMap(o =>
+                        o.items.map(i => `${i.product_name} ×${i.quantity}`),
+                      )
+                      .join(', ')}
+                  </Text>
                 </View>
+                <Text style={styles.itemTotal}>{rupees(d.daily_subtotal)}</Text>
               </View>
             ))}
-          </View>
+          </>
+        ) : null}
+
+        {/* Payments */}
+        <Text style={styles.section}>{t('cust.payments')}</Text>
+        {(bill.payments || []).length === 0 ? (
+          <Text style={styles.emptyText}>{t('cust.noPayments')}</Text>
+        ) : (
+          bill.payments.map(p => (
+            <View key={p.id} style={styles.itemRow}>
+              <View style={styles.payIcon}>
+                <Icon
+                  name={
+                    p.method === 'cash'
+                      ? 'cash-outline'
+                      : 'phone-portrait-outline'
+                  }
+                  size={20}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[styles.itemName, p.is_reversed && styles.struck]}>
+                  {rupees(p.amount)}
+                </Text>
+                <Text style={styles.meta}>
+                  {p.method === 'cash' ? t('pay.cash') : t('pay.upi')} ·{' '}
+                  {date(p.received_at)}
+                  {p.is_reversed ? `  ·  ${t('bill.reversed')}` : ''}
+                </Text>
+              </View>
+              {!p.is_reversed ? (
+                <TouchableOpacity
+                  style={styles.undo}
+                  onPress={() => undo(p.id, p.amount)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.undoText}>{t('bill.undo')}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ))
         )}
       </ScrollView>
 
-      {/* Bill Review / Edit Modal */}
+      <Sheet
+        visible={payOpen}
+        title={t('pay.title')}
+        onClose={() => !busy && setPayOpen(false)}
+      >
+        <Text style={styles.fieldLabel}>{t('pay.amount')}</Text>
+        <View style={styles.amountField}>
+          <Text style={styles.rupee}>₹</Text>
+          <TextInput
+            style={styles.amountInput}
+            value={amount}
+            onChangeText={v => setAmount(v.replace(/[^0-9.]/g, ''))}
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+          />
+        </View>
+        <View style={styles.methods}>
+          {(
+            [
+              ['cash', 'cash-outline', 'pay.cash'],
+              ['upi', 'phone-portrait-outline', 'pay.upi'],
+            ] as const
+          ).map(([m, icon, label]) => (
+            <TouchableOpacity
+              key={m}
+              style={[styles.method, method === m && styles.methodOn]}
+              onPress={() => setMethod(m)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: method === m }}
+            >
+              <Icon
+                name={icon}
+                size={24}
+                color={method === m ? colors.white : colors.textPrimary}
+              />
+              <Text
+                style={[styles.methodText, method === m && styles.methodTextOn]}
+              >
+                {t(label)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <TouchableOpacity
+          style={[styles.primary, busy && styles.dim]}
+          onPress={collect}
+          disabled={busy}
+          accessibilityRole="button"
+        >
+          {busy ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.primaryText}>{t('pay.save')}</Text>
+          )}
+        </TouchableOpacity>
+      </Sheet>
+
       <BillReviewModal
-        visible={isEditBillVisible}
-        onClose={() => setIsEditBillVisible(false)}
+        visible={editOpen}
+        onClose={() => setEditOpen(false)}
         mode="edit_invoice"
-        invoiceId={rawInvoiceData?.id || (currentOrder?.id ? Number(currentOrder.id.replace(/[^0-9]/g, '')) : undefined)}
-        invoiceNumber={rawInvoiceData?.invoice_number || currentOrder.invoiceNo}
-        customerName={currentOrder.name}
-        customerPhone={currentOrder.customerPhone}
-        deliveryDate={currentOrder.date}
-        initialItems={(currentOrder.items || []).map((it: any) => ({
-          id: it.id ? Number(it.id) : undefined,
-          product_id: it.product_id || null,
-          product_name: it.name,
-          quantity: it.qty,
-          unit_price: String(it.price || '0'),
+        invoiceId={bill.id}
+        invoiceNumber={bill.invoice_number}
+        customerName={bill.customer_name}
+        customerPhone={bill.customer_phone}
+        deliveryDate={bill.created_at.slice(0, 10)}
+        initialItems={bill.items.map(it => ({
+          id: it.id,
+          product_id: it.product,
+          product_name: it.product_name,
+          quantity: it.quantity,
+          unit_price: String(it.unit_price),
         }))}
-        initialDiscount={String(discountNum || 0)}
-        initialNotes={currentOrder.notes || ''}
-        initialDueDate={rawInvoiceData?.due_date || null}
+        initialDiscount={String(discount)}
+        initialNotes={bill.notes || ''}
+        initialDueDate={bill.due_date || null}
         onSaveSuccess={() => {
-          setIsEditBillVisible(false);
-          fetchLiveInvoice();
+          setEditOpen(false);
+          load();
         }}
-        saveAction={handleSaveEditedBill}
-      />
-
-      {/* Reverse Payment Modal */}
-      <ReversePaymentModal
-        visible={reverseModalVisible}
-        onClose={() => {
-          setReverseModalVisible(false);
-          setSelectedPaymentForReverse(null);
+        saveAction={async payload => {
+          await billingService.editBill(bill.id, payload);
+          AppToast.success(t('bill.updated'));
         }}
-        onSubmit={handleConfirmReversePayment}
-        customerName={currentOrder.name}
-        paymentId={selectedPaymentForReverse?.id}
-        amount={selectedPaymentForReverse?.amount || 0}
-        paymentDate={
-          selectedPaymentForReverse?.received_at
-            ? formatDateTime(selectedPaymentForReverse.received_at)
-            : 'Date N/A'
-        }
-        allocations={selectedPaymentForReverse?.allocations || []}
-      />
-
-      {/* Record Payment Reusable CollectPaymentModal */}
-      <CollectPaymentModal
-        visible={isCollectPaymentVisible}
-        onClose={() => setIsCollectPaymentVisible(false)}
-        onSubmit={handleConfirmRecordPayment}
-        customerName={currentOrder.name}
-        totalPendingAmount={remainingNum}
-        initialAmount={remainingNum}
-        invoices={rawInvoiceData ? [rawInvoiceData] : []}
-      />
-
-      {/* Custom Dialog Popup */}
-      <CustomDialog
-        visible={dialogConfig.visible}
-        title={dialogConfig.title}
-        message={dialogConfig.message}
-        type={dialogConfig.type}
-        buttons={dialogConfig.buttons}
-        onClose={closeDialog}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  summaryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#EBECF0',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-  },
-  summaryTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  summaryCardSubtitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7C7D81',
-    letterSpacing: 0.5,
-  },
-  invoiceNumberHeading: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1F2937',
-    marginTop: 2,
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  badgePaid: {
-    backgroundColor: '#ECFDF5',
-  },
-  badgePartiallyPaid: {
-    backgroundColor: '#FFFBEB',
-  },
-  badgeUnpaid: {
-    backgroundColor: '#FEF2F2',
-  },
-  badgeTextPaid: {
-    color: '#059669',
-  },
-  badgeTextPartiallyPaid: {
-    color: '#D97706',
-  },
-  badgeTextUnpaid: {
-    color: '#DC2626',
-  },
-  summaryMetricsGrid: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderWidth: 1,
-    borderColor: '#EAEBEF',
-    marginBottom: 14,
-  },
-  summaryMetricCol: {
-    flex: 1,
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: '#E2E3E7',
-    paddingHorizontal: 4,
-  },
-  summaryMetricLabel: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#7C7D81',
-    letterSpacing: 0.3,
-    marginBottom: 4,
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.white },
+  loader: { marginTop: 64 },
+  empty: {
     textAlign: 'center',
+    marginTop: 48,
+    fontSize: 17,
+    color: colors.textSecondary,
   },
-  summaryMetricVal: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#1F2937',
-    textAlign: 'center',
-  },
-  actionButtonsContainer: {
-    marginTop: 2,
-  },
-  primaryActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 8,
-  },
-  editBillBtn: {
-    flex: 1,
+  content: { paddingHorizontal: 20, paddingBottom: 40 },
+  customer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D9DADE',
+    gap: 12,
+    paddingVertical: 16,
   },
-  editBillBtnText: {
-    fontSize: 12,
+  customerName: { fontSize: 20, fontWeight: '700', color: colors.textPrimary },
+  meta: { marginTop: 2, fontSize: 14, color: colors.textSecondary },
+  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  pillText: { fontSize: 14, fontWeight: '600' },
+  label: { fontSize: 15, fontWeight: '500', color: colors.textSecondary },
+  total: {
+    marginTop: 2,
+    fontSize: 36,
+    lineHeight: 44,
     fontWeight: '700',
-    color: '#0E6B2C',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  recordPaymentBtn: {
-    flex: 1.3,
+  moneyRow: { flexDirection: 'row', gap: 16, marginTop: 12 },
+  colDivider: {
+    paddingLeft: 16,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: colors.border,
+  },
+  money: {
+    marginTop: 2,
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  due: { color: '#B45309' },
+  primary: {
+    height: 60,
+    marginTop: 18,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#059669',
+    gap: 10,
   },
-  recordPaymentBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  pdfActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    width: '100%',
-  },
-  pdfBtn: {
+  primaryText: { fontSize: 19, fontWeight: '700', color: colors.white },
+  dim: { opacity: 0.6 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  action: {
     flex: 1,
-    flexDirection: 'row',
+    height: 64,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D9DADE',
     gap: 4,
   },
-  pdfBtnDisabled: {
-    opacity: 0.6,
-  },
-  pdfBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0E6B2C',
-  },
-  pdfLoadingText: {
-    fontSize: 11,
-    color: '#0E6B2C',
-    fontWeight: '600',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#EBECF0',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  customerHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitleLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7C7D81',
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#202125',
-  },
-  customerAddress: {
-    fontSize: 11,
-    color: '#7C7D81',
-    marginTop: 2,
-  },
-  callBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0E6B2C',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    gap: 4,
-  },
-  callBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  dateBlockCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#D9DADE',
-  },
-  dateBlockHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#D9DADE',
-    paddingBottom: 6,
-    marginBottom: 8,
-  },
-  dateBlockTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0E6B2C',
-  },
-  orderBreakdownRow: {
-    marginBottom: 8,
-  },
-  orderBadgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  actionText: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  section: {
+    marginTop: 28,
     marginBottom: 4,
-  },
-  orderNumberTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#4B5563',
-  },
-  orderTimeTag: {
-    fontSize: 10,
-    color: '#9CA3AF',
+    fontSize: 18,
     fontWeight: '600',
-  },
-  breakdownItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 2,
-  },
-  breakdownItemName: {
-    flex: 2,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  breakdownItemQty: {
-    flex: 1.2,
-    fontSize: 11,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
-  breakdownItemAmount: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1F2937',
-    textAlign: 'right',
-  },
-  dailySubtotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#D9DADE',
-    paddingTop: 6,
-    marginTop: 4,
-  },
-  dailySubtotalLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0E6B2C',
-  },
-  dailySubtotalValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0E6B2C',
+    color: colors.textPrimary,
   },
   itemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    gap: 12,
+    minHeight: 60,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  itemLeft: {
-    flex: 1,
-  },
-  itemName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#202125',
-  },
-  itemQtyPrice: {
-    fontSize: 11,
-    color: '#7C7D81',
-    marginTop: 2,
-  },
+  itemName: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
   itemTotal: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#202125',
-  },
-  calcRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  calcLabel: {
-    fontSize: 12,
-    color: '#6B7280',
+    fontSize: 16,
     fontWeight: '600',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  calcVal: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  paymentHistoryItem: {
+  struck: { textDecorationLine: 'line-through', color: colors.textSecondary },
+  sumRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    paddingTop: 10,
   },
-  paymentDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#059669',
-    marginRight: 8,
+  sumValue: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
-  paymentDotReversed: {
-    backgroundColor: '#DC2626',
-  },
-  paymentHistoryAmount: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#059669',
-  },
-  paymentAmountReversed: {
-    color: '#DC2626',
-    textDecorationLine: 'line-through',
-  },
-  paymentHistoryDate: {
-    fontSize: 10,
-    color: '#7C7D81',
-    marginTop: 2,
-  },
-  allocationPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  allocationPillActive: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D9DADE',
-  },
-  allocationPillReversed: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-  },
-  allocationPillText: {
-    fontSize: 10,
+  sumLabel: { fontSize: 16, fontWeight: '600', color: colors.textPrimary },
+  sumTotal: {
+    fontSize: 20,
     fontWeight: '700',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  allocationTextActive: {
-    color: '#0E6B2C',
+  emptyText: { paddingVertical: 12, fontSize: 16, color: colors.textSecondary },
+  payIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primaryBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  allocationTextReversed: {
-    color: '#DC2626',
+  undo: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  undoText: { fontSize: 15, fontWeight: '600', color: colors.danger },
+  fieldLabel: {
+    marginBottom: 6,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
-  reverseActionBtn: {
+  amountField: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginLeft: 8,
+    height: 68,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.primary,
   },
-  reverseActionBtnText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#DC2626',
-    marginLeft: 3,
+  rupee: {
+    fontSize: 28,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    marginRight: 6,
   },
-  auditHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  auditSubtitle: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginBottom: 10,
-  },
-  auditLogRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  auditLogDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#0E6B2C',
-    marginTop: 5,
-    marginRight: 8,
-  },
-  auditLogContent: {
+  amountInput: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D9DADE',
-  },
-  auditLogTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 3,
-  },
-  auditLogUser: {
-    fontSize: 11,
+    fontSize: 30,
     fontWeight: '700',
-    color: '#0E6B2C',
+    color: colors.textPrimary,
+    paddingVertical: 0,
   },
-  auditLogTime: {
-    fontSize: 10,
-    color: '#9CA3AF',
-  },
-  auditTotalChangeRow: {
+  methods: { flexDirection: 'row', gap: 10, marginVertical: 16 },
+  method: {
+    flex: 1,
+    height: 60,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 2,
+    justifyContent: 'center',
+    gap: 8,
   },
-  auditPrevTotal: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6B7280',
-    textDecorationLine: 'line-through',
-  },
-  auditNextTotal: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#059669',
-  },
-  auditReasonText: {
-    fontSize: 11,
-    color: '#4B5563',
-    marginTop: 2,
-  },
+  methodOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  methodText: { fontSize: 17, fontWeight: '600', color: colors.textPrimary },
+  methodTextOn: { color: colors.white },
 });
