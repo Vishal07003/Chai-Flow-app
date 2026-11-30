@@ -1,909 +1,273 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  StyleSheet,
   View,
-  TouchableOpacity,
   ScrollView,
-  Switch,
-  Image,
-  Modal,
+  TouchableOpacity,
   ActivityIndicator,
+  Switch,
+  StyleSheet,
 } from 'react-native';
-import { Text } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from '../../components/common/AppText';
 import Icon from '../../components/common/Icon';
-import { useNavigation } from '@react-navigation/native';
-import Header from '../../components/common/Header';
-import { TimePickerModal } from '../../components/common';
-import { useApp } from '../../context/AppContext';
-import { AppToast } from '../../utils/toast';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import TimePickerModal from '../../components/common/TimePickerModal';
+import { orderService } from '../../services/order.service';
 import { useT, LanguagePicker } from '../../i18n/LanguageContext';
-import { LANGUAGES } from '../../i18n/strings';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { formatTime } from '../../utils/helpers';
-import orderService from '../../services/order.service';
+import { LANGUAGES, StringKey } from '../../i18n/strings';
+import { AppToast } from '../../utils/toast';
+import { colors } from '../../theme';
 
+type TimeKey =
+  | 'order_generation_time'
+  | 'owner_notification_time'
+  | 'partner_notification_time';
+
+/** "06:05:00" -> "6:05 AM" */
+const showTime = (hms: string) => {
+  const [h = 0, m = 0] = hms.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${
+    h < 12 ? 'AM' : 'PM'
+  }`;
+};
+
+/** Owner settings: language, and the daily-order automation (the only settings the server stores). */
 export default function SettingsScreen() {
-  const navigation = useNavigation<any>();
-  const { userProfile, userRole, logout } = useApp();
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-
-  const isDelivery = userRole === 'DELIVERY_PARTNER';
-  const primaryColor = isDelivery ? '#059669' : '#0E6B2C';
-
-  /* Clean Palette */
-  const bgContainer = isDelivery ? '#F8FAF9' : '#FFFFFF';
-  const cardBg = '#FFFFFF';
-  const iconBg = isDelivery ? '#ECFDF5' : '#FFFFFF';
-  const textPrimary = '#111827';
-  const textSecondary = '#6B7280';
-  const modalBg = '#FFFFFF';
-  const modalBorder = '#F3F4F6';
-
-  /* Toggle States */
-  const [pushNotifications, setPushNotifications] = useState(true);
-
-  /* Recurring Notification Settings (Phase 2A - Owner only) */
-  const [recSettingsLoading, setRecSettingsLoading] = useState(false);
-  const [recSettingsSaving, setRecSettingsSaving] = useState(false);
-  const [orderGenTime, setOrderGenTime] = useState('06:00:00');
-  const [ownerNotifTime, setOwnerNotifTime] = useState('06:05:00');
-  const [partnerNotifTime, setPartnerNotifTime] = useState('06:10:00');
-  const [ownerNotifEnabled, setOwnerNotifEnabled] = useState(true);
-  const [partnerNotifEnabled, setPartnerNotifEnabled] = useState(true);
-  const [recTimezone, setRecTimezone] = useState('Asia/Kolkata');
-  const [timePickerTarget, setTimePickerTarget] = useState<'gen' | 'owner' | 'partner' | null>(null);
+  const { t, lang, setLang } = useT();
+  const [langOpen, setLangOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState<TimeKey | null>(null);
+  const [form, setForm] = useState({
+    order_generation_time: '06:00:00',
+    owner_notification_time: '06:05:00',
+    partner_notification_time: '06:10:00',
+    owner_notification_enabled: true,
+    partner_notification_enabled: true,
+    timezone: 'Asia/Kolkata',
+  });
 
   useEffect(() => {
-    if (!isDelivery) {
-      loadRecurringSettings();
-    }
-  }, [isDelivery]);
+    orderService
+      .getGlobalRecurringSettings()
+      .then(d =>
+        setForm(f => ({
+          ...f,
+          ...Object.fromEntries(
+            Object.entries(d || {}).filter(([k, v]) => k in f && v != null),
+          ),
+        })),
+      )
+      .catch(err => AppToast.error('', err?.message || t('home.loadFailed')))
+      .finally(() => setLoading(false));
+  }, [t]);
 
-  const loadRecurringSettings = async () => {
-    try {
-      setRecSettingsLoading(true);
-      const data = await orderService.getGlobalRecurringSettings();
-      if (data) {
-        setOrderGenTime(data.order_generation_time || '06:00:00');
-        setOwnerNotifTime(data.owner_notification_time || '06:05:00');
-        setPartnerNotifTime(data.partner_notification_time || '06:10:00');
-        setOwnerNotifEnabled(data.owner_notification_enabled ?? true);
-        setPartnerNotifEnabled(data.partner_notification_enabled ?? true);
-        setRecTimezone(data.timezone || 'Asia/Kolkata');
-      }
-    } catch (err) {
-      // Graceful fallback to initial defaults
-      console.log('Failed to fetch recurring settings', err);
-    } finally {
-      setRecSettingsLoading(false);
-    }
-  };
-
-  const handleSaveRecurringSettings = async () => {
-    // Client-side hierarchy validation
-    if (ownerNotifTime < orderGenTime) {
-      AppToast.error('Invalid Timing', 'Owner notification time cannot precede order generation time.');
+  const save = async () => {
+    if (
+      form.owner_notification_time < form.order_generation_time ||
+      form.partner_notification_time < form.order_generation_time
+    ) {
+      AppToast.error('', t('set.orderBefore'));
       return;
     }
-    if (partnerNotifTime < orderGenTime) {
-      AppToast.error('Invalid Timing', 'Delivery partner notification time cannot precede order generation time.');
-      return;
-    }
-
+    setSaving(true);
     try {
-      setRecSettingsSaving(true);
-      await orderService.updateGlobalRecurringSettings({
-        order_generation_time: orderGenTime,
-        owner_notification_time: ownerNotifTime,
-        partner_notification_time: partnerNotifTime,
-        owner_notification_enabled: ownerNotifEnabled,
-        partner_notification_enabled: partnerNotifEnabled,
-        timezone: recTimezone,
-      });
-      AppToast.success('Settings Saved', 'Recurring order notification settings updated successfully.');
+      await orderService.updateGlobalRecurringSettings(form);
+      AppToast.success(t('set.saved'));
     } catch (err: any) {
-      const errMsg = err?.response?.data?.owner_notification_time?.[0]
-        || err?.response?.data?.partner_notification_time?.[0]
-        || err?.message
-        || 'Failed to save recurring settings.';
-      AppToast.error('Save Failed', errMsg);
+      AppToast.error('', err?.message || t('toast.failed'));
     } finally {
-      setRecSettingsSaving(false);
+      setSaving(false);
     }
   };
 
-  const formatDisplayTime = (timeStr: string) => {
-    if (!timeStr) return '--:--';
-    return formatTime(timeStr);
-  };
-
-  /* Modal States */
-  const [activeModal, setActiveModal] = useState<
-    'none' | 'language' | 'security' | 'help'
-  >('none');
-  const { lang, setLang, t } = useT();
-
-  const handleTogglePush = (value: boolean) => {
-    setPushNotifications(value);
-    AppToast.info(
-      'Push Notifications',
-      value ? 'Push notifications enabled.' : 'Push notifications disabled.',
-    );
-  };
+  const timeRows: Array<{
+    key: TimeKey;
+    label: StringKey;
+    toggle?: 'owner_notification_enabled' | 'partner_notification_enabled';
+  }> = [
+    { key: 'order_generation_time', label: 'set.genTime' },
+    {
+      key: 'owner_notification_time',
+      label: 'set.ownerReminder',
+      toggle: 'owner_notification_enabled',
+    },
+    {
+      key: 'partner_notification_time',
+      label: 'set.partnerReminder',
+      toggle: 'partner_notification_enabled',
+    },
+  ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: bgContainer }]}>
-      <Header title="Settings" showBack={true} showNotification={true} />
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Profile Card Header */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={[styles.profileCard, { backgroundColor: cardBg }]}
-          onPress={() => navigation.navigate('Profile')}
-        >
-          <View
-            style={[styles.avatarCircle, { backgroundColor: primaryColor }]}
+    <SafeAreaView
+      style={styles.screen}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
+      <ScreenHeader title={t('more.settings')} showBack hideBell />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.group}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => setLangOpen(true)}
+            accessibilityRole="button"
           >
-            {userProfile?.avatarUrl ? (
-              <Image
-                source={{ uri: userProfile.avatarUrl }}
-                style={styles.avatarImg}
-              />
-            ) : (
-              <Icon name="person" size={24} color="#FFFFFF" />
-            )}
-          </View>
-
-          <View style={styles.profileInfo}>
-            <Text style={[styles.profileName, { color: textPrimary }]}>
-              {userProfile?.fullName || 'Arjun Mehta'}
-            </Text>
-            <Text style={[styles.profileSubtitle, { color: textSecondary }]}>
-              Edit profile & business info
-            </Text>
-          </View>
-
-          <Icon name="chevron-forward" size={20} color={textSecondary} />
-        </TouchableOpacity>
-
-        {/* PREFERENCES SECTION */}
-        <Text style={[styles.sectionHeader, { color: textSecondary }]}>
-          PREFERENCES
-        </Text>
-
-        {/* Push Notifications Row */}
-        <View style={[styles.settingCard, { backgroundColor: cardBg }]}>
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Icon
-                name="notifications-outline"
-                size={20}
-                color={primaryColor}
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: textPrimary }]}>
-              Push notifications
-            </Text>
-          </View>
-          <Switch
-            value={pushNotifications}
-            onValueChange={handleTogglePush}
-            trackColor={{ false: '#4B5563', true: primaryColor }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-
-        {/* RECURRING ORDER NOTIFICATION SETTINGS (OWNER ONLY) */}
-        {!isDelivery && (
-          <View style={styles.recurringSettingsSection}>
-            <View style={styles.recSectionHeaderRow}>
-              <View>
-                <Text style={[styles.sectionHeader, { color: textSecondary, marginBottom: 2 }]}>
-                  RECURRING ORDER NOTIFICATIONS
-                </Text>
-                <Text style={styles.recSectionSub}>
-                  Default generation schedule & dispatch alerts ({recTimezone})
-                </Text>
-              </View>
-              {recSettingsLoading && (
-                <ActivityIndicator size="small" color="#0E6B2C" />
-              )}
-            </View>
-
-            {/* Timings Card */}
-            <View style={[styles.recCard, { backgroundColor: cardBg }]}>
-              {/* Generation Time */}
-              <TouchableOpacity
-                style={styles.recTimingRow}
-                onPress={() => setTimePickerTarget('gen')}
-                activeOpacity={0.7}
-              >
-                <View style={styles.recTimingLeft}>
-                  <View style={[styles.recIconWrap, { backgroundColor: '#FFFFFF' }]}>
-                    <Icon name="time-outline" size={18} color="#0E6B2C" />
-                  </View>
-                  <View>
-                    <Text style={styles.recTimingLabel}>Order Generation Time</Text>
-                    <Text style={styles.recTimingHelp}>Daily cutoff time to generate pending orders</Text>
-                  </View>
-                </View>
-                <View style={styles.recTimingBadge}>
-                  <Text style={styles.recTimingValue}>{formatDisplayTime(orderGenTime)}</Text>
-                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
-                </View>
-              </TouchableOpacity>
-
-              {/* Owner Notification Time */}
-              <TouchableOpacity
-                style={styles.recTimingRow}
-                onPress={() => setTimePickerTarget('owner')}
-                activeOpacity={0.7}
-              >
-                <View style={styles.recTimingLeft}>
-                  <View style={[styles.recIconWrap, { backgroundColor: '#F0FDF4' }]}>
-                    <Icon name="notifications-outline" size={18} color="#059669" />
-                  </View>
-                  <View>
-                    <Text style={styles.recTimingLabel}>Owner Notification Time</Text>
-                    <Text style={styles.recTimingHelp}>Daily summary alert to review batches</Text>
-                  </View>
-                </View>
-                <View style={styles.recTimingBadge}>
-                  <Text style={styles.recTimingValue}>{formatDisplayTime(ownerNotifTime)}</Text>
-                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
-                </View>
-              </TouchableOpacity>
-
-              {/* Partner Notification Time */}
-              <TouchableOpacity
-                style={[styles.recTimingRow, { borderBottomWidth: 0 }]}
-                onPress={() => setTimePickerTarget('partner')}
-                activeOpacity={0.7}
-              >
-                <View style={styles.recTimingLeft}>
-                  <View style={[styles.recIconWrap, { backgroundColor: '#EFF6FF' }]}>
-                    <Icon name="bicycle-outline" size={18} color="#2563EB" />
-                  </View>
-                  <View>
-                    <Text style={styles.recTimingLabel}>Partner Notification Time</Text>
-                    <Text style={styles.recTimingHelp}>Daily dispatch alert for assigned drivers</Text>
-                  </View>
-                </View>
-                <View style={styles.recTimingBadge}>
-                  <Text style={styles.recTimingValue}>{formatDisplayTime(partnerNotifTime)}</Text>
-                  <Icon name="pencil" size={13} color="#0E6B2C" style={{ marginLeft: 4 }} />
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            {/* Toggle Switches Card */}
-            <View style={[styles.recCard, { backgroundColor: cardBg, marginTop: 10 }]}>
-              {/* Owner Notification Toggle */}
-              <View style={styles.recSwitchRow}>
-                <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text style={styles.recSwitchLabel}>Owner Notification Enabled</Text>
-                  <Text style={styles.recSwitchDesc}>Receive automated daily notification alerts</Text>
-                </View>
-                <Switch
-                  value={ownerNotifEnabled}
-                  onValueChange={setOwnerNotifEnabled}
-                  trackColor={{ false: '#E5E7EB', true: '#0E6B2C' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {/* Partner Notification Toggle */}
-              <View style={[styles.recSwitchRow, { borderTopWidth: 1, borderTopColor: '#FFFFFF' }]}>
-                <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text style={styles.recSwitchLabel}>Delivery Partner Notification Enabled</Text>
-                  <Text style={styles.recSwitchDesc}>Notify assigned partners when daily orders dispatch</Text>
-                </View>
-                <Switch
-                  value={partnerNotifEnabled}
-                  onValueChange={setPartnerNotifEnabled}
-                  trackColor={{ false: '#E5E7EB', true: '#0E6B2C' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-            </View>
-
-            {/* Save Button */}
-            <TouchableOpacity
-              style={[styles.recSaveBtn, recSettingsSaving && { opacity: 0.7 }]}
-              onPress={handleSaveRecurringSettings}
-              disabled={recSettingsSaving}
-              activeOpacity={0.8}
-            >
-              {recSettingsSaving ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Icon name="save-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.recSaveBtnText}>Save Notification Settings</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* MORE SECTION */}
-        <Text
-          style={[
-            styles.sectionHeader,
-            { color: textSecondary, marginTop: 12 },
-          ]}
-        >
-          MORE
-        </Text>
-
-        {/* Language Row */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[styles.settingCard, { backgroundColor: cardBg }]}
-          onPress={() => setActiveModal('language')}
-        >
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Icon
-                name="globe-outline"
-                size={20}
-                color={primaryColor}
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: textPrimary }]}>
-              Language
-            </Text>
-          </View>
-          <View style={styles.rightRow}>
-            <Text style={[styles.valueText, { color: textSecondary }]}>
+            <Icon
+              name="language-outline"
+              size={24}
+              color={colors.textPrimary}
+            />
+            <Text style={styles.rowLabel}>{t('profile.language')}</Text>
+            <Text style={styles.rowValue}>
               {LANGUAGES.find(l => l.code === lang)?.name}
             </Text>
-            <Icon name="chevron-forward" size={18} color={textSecondary} />
-          </View>
-        </TouchableOpacity>
+            <Icon name="chevron-forward" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
 
-        {/* Security & PIN Row */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[styles.settingCard, { backgroundColor: cardBg }]}
-          onPress={() => setActiveModal('security')}
-        >
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Icon
-                name="shield-outline"
-                size={20}
-                color={primaryColor}
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: textPrimary }]}>
-              Security & PIN
-            </Text>
+        <Text style={styles.groupTitle}>{t('set.automation')}</Text>
+        <Text style={styles.hint}>{t('set.automationHint')}</Text>
+        {loading ? (
+          <ActivityIndicator style={styles.loader} color={colors.primary} />
+        ) : (
+          <View style={styles.group}>
+            {timeRows.map((r, i) => {
+              const enabled = r.toggle ? form[r.toggle] : true;
+              return (
+                <View key={r.key} style={[styles.row, i > 0 && styles.divider]}>
+                  <Text style={[styles.rowLabel, !enabled && styles.muted]}>
+                    {t(r.label)}
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.timeButton, !enabled && styles.dim]}
+                    onPress={() => setPicker(r.key)}
+                    disabled={!enabled}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.timeText}>{showTime(form[r.key])}</Text>
+                  </TouchableOpacity>
+                  {r.toggle ? (
+                    <Switch
+                      value={enabled}
+                      onValueChange={v =>
+                        setForm(f => ({ ...f, [r.toggle!]: v }))
+                      }
+                      trackColor={{
+                        false: '#D1D5DB',
+                        true: colors.primaryLight,
+                      }}
+                      thumbColor={enabled ? colors.primary : '#F9FAFB'}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
-          <Icon name="chevron-forward" size={18} color={textSecondary} />
-        </TouchableOpacity>
-
-        {/* Billing & Invoices Row */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[styles.settingCard, { backgroundColor: cardBg }]}
-          onPress={() =>
-            navigation.navigate(isDelivery ? 'Reports' : 'Invoices')
-          }
-        >
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Icon
-                name="document-text-outline"
-                size={20}
-                color={primaryColor}
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: textPrimary }]}>
-              Billing & invoices
-            </Text>
-          </View>
-          <Icon name="chevron-forward" size={18} color={textSecondary} />
-        </TouchableOpacity>
-
-        {/* Help & Support Row */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[styles.settingCard, { backgroundColor: cardBg }]}
-          onPress={() => setActiveModal('help')}
-        >
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-              <Icon
-                name="help-circle-outline"
-                size={20}
-                color={primaryColor}
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: textPrimary }]}>
-              Help & support
-            </Text>
-          </View>
-          <Icon name="chevron-forward" size={18} color={textSecondary} />
-        </TouchableOpacity>
-
-        {/* Logout Row */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[styles.settingCard, { backgroundColor: cardBg, marginTop: 8 }]}
-          onPress={() => setShowLogoutConfirm(true)}
-        >
-          <View style={styles.leftRow}>
-            <View style={[styles.iconCircle, { backgroundColor: '#FEF2F2' }]}>
-              <Icon
-                name="log-out-outline"
-                size={20}
-                color="#DC2626"
-              />
-            </View>
-            <Text style={[styles.settingTitle, { color: '#DC2626', fontWeight: '700' }]}>
-              Log out
-            </Text>
-          </View>
-          <Icon name="chevron-forward" size={18} color="#DC2626" />
-        </TouchableOpacity>
+        )}
       </ScrollView>
 
-      {/* Language Selector (real: switches the whole app) */}
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.primary, (saving || loading) && styles.dim]}
+          onPress={save}
+          disabled={saving || loading}
+          accessibilityRole="button"
+        >
+          {saving ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.primaryText}>{t('profile.save')}</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <TimePickerModal
+        visible={picker !== null}
+        title={picker ? t(timeRows.find(r => r.key === picker)!.label) : ''}
+        initialTime={picker ? form[picker] : undefined}
+        onClose={() => setPicker(null)}
+        onSelectTime={value => {
+          if (picker) setForm(f => ({ ...f, [picker]: value }));
+          setPicker(null);
+        }}
+      />
       <LanguagePicker
-        visible={activeModal === 'language'}
+        visible={langOpen}
         current={lang}
         onPick={next => {
           setLang(next);
-          setActiveModal('none');
-          AppToast.success(t('lang.changed'), LANGUAGES.find(l => l.code === next)?.name || '');
+          setLangOpen(false);
         }}
-        onClose={() => setActiveModal('none')}
-      />
-
-      {/* Security & PIN Modal */}
-      <Modal
-        visible={activeModal === 'security'}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setActiveModal('none')}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: modalBg }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: textPrimary }]}>
-                Security & App Lock
-              </Text>
-              <TouchableOpacity onPress={() => setActiveModal('none')}>
-                <Icon name="close" size={22} color={textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.modalSub, { color: textSecondary }]}>
-              Protect your business data and billing records with biometric or
-              PIN lock.
-            </Text>
-
-            <View style={styles.securityOptionRow}>
-              <View>
-                <Text style={[styles.securityTitle, { color: textPrimary }]}>
-                  App PIN Protection
-                </Text>
-                <Text style={[styles.securityDesc, { color: textSecondary }]}>
-                  Prompt PIN when opening app
-                </Text>
-              </View>
-              <Switch
-                value={true}
-                onValueChange={() => {}}
-                trackColor={{ false: '#4B5563', true: primaryColor }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: primaryColor }]}
-              onPress={() => {
-                setActiveModal('none');
-                AppToast.success(
-                  'Security Updated',
-                  'App PIN lock preferences saved.',
-                );
-              }}
-            >
-              <Text style={styles.actionBtnText}>Save Preferences</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Help & Support Modal */}
-      <Modal
-        visible={activeModal === 'help'}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setActiveModal('none')}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: modalBg }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: textPrimary }]}>
-                Help & Support
-              </Text>
-              <TouchableOpacity onPress={() => setActiveModal('none')}>
-                <Icon name="close" size={22} color={textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.helpItem, { borderBottomColor: modalBorder }]}>
-              <Icon name="call-outline" size={22} color={primaryColor} />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={[styles.helpTitle, { color: textPrimary }]}>
-                  Customer Support
-                </Text>
-                <Text style={[styles.helpDetail, { color: textSecondary }]}>
-                  +91 98765 43210 (9 AM - 8 PM)
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.helpItem, { borderBottomColor: modalBorder }]}>
-              <Icon name="mail-outline" size={22} color={primaryColor} />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={[styles.helpTitle, { color: textPrimary }]}>
-                  Email Desk
-                </Text>
-                <Text style={[styles.helpDetail, { color: textSecondary }]}>
-                  support@chaiflow.in
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: primaryColor }]}
-              onPress={() => {
-                setActiveModal('none');
-                AppToast.info(
-                  'Callback Scheduled',
-                  'A support executive will contact you.',
-                );
-              }}
-            >
-              <Text style={styles.actionBtnText}>Request Callback</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Time Picker Modal for Recurring Order Notification Settings */}
-      <TimePickerModal
-        visible={timePickerTarget !== null}
-        title={
-          timePickerTarget === 'gen'
-            ? 'Order Generation Time'
-            : timePickerTarget === 'owner'
-            ? 'Owner Notification Time'
-            : 'Partner Notification Time'
-        }
-        initialTime={
-          timePickerTarget === 'gen'
-            ? orderGenTime
-            : timePickerTarget === 'owner'
-            ? ownerNotifTime
-            : partnerNotifTime
-        }
-        onClose={() => setTimePickerTarget(null)}
-        onSelectTime={(selectedTime) => {
-          if (timePickerTarget === 'gen') setOrderGenTime(selectedTime);
-          else if (timePickerTarget === 'owner') setOwnerNotifTime(selectedTime);
-          else if (timePickerTarget === 'partner') setPartnerNotifTime(selectedTime);
-        }}
-      />
-
-      {/* Logout Confirmation Dialog */}
-      <ConfirmDialog
-        visible={showLogoutConfirm}
-        title="Confirm Logout"
-        description="Are you sure you want to logout from your account?"
-        confirmLabel="Logout"
-        cancelLabel="Cancel"
-        type="danger"
-        icon="log-out-outline"
-        onConfirm={async () => {
-          setShowLogoutConfirm(false);
-          await logout();
-        }}
-        onCancel={() => setShowLogoutConfirm(false)}
+        onClose={() => setLangOpen(false)}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  screen: { flex: 1, backgroundColor: colors.white },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
+  loader: { marginTop: 24 },
+  groupTitle: {
+    marginTop: 28,
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 40,
+  hint: {
+    marginTop: 4,
+    marginBottom: 10,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.textSecondary,
   },
-  profileCard: {
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-  },
-  avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
+  group: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
     overflow: 'hidden',
   },
-  avatarImg: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 16,
   },
-  profileInfo: {
-    flex: 1,
-    marginLeft: 14,
+  divider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  profileName: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  profileSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  sectionHeader: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 10,
-    marginLeft: 4,
-  },
-  settingCard: {
-    borderRadius: 18,
+  rowLabel: { flex: 1, fontSize: 17, color: colors.textPrimary },
+  rowValue: { fontSize: 16, color: colors.textSecondary },
+  muted: { color: colors.textSecondary },
+  timeButton: {
+    minHeight: 44,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-  },
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
     justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  settingTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  rightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  valueText: {
-    fontSize: 14,
-    marginRight: 6,
-    fontWeight: '500',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    borderRadius: 24,
-    padding: 20,
-    width: '100%',
-    maxWidth: 340,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  modalSub: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    marginBottom: 6,
-  },
-  optionText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  securityOptionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    marginBottom: 16,
-  },
-  securityTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  securityDesc: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  helpItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  helpTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  helpDetail: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  actionBtn: {
-    borderRadius: 14,
-    height: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  actionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  // Phase 2A: Recurring Notification Settings Styles
-  recurringSettingsSection: {
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  recSectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  recSectionSub: {
-    fontSize: 11,
-    color: '#6E6F73',
-    marginTop: 2,
-  },
-  recCard: {
-    borderRadius: 18,
-    padding: 14,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-  },
-  recTimingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: '#FFFFFF',
-  },
-  recTimingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  recIconWrap: {
-    width: 34,
-    height: 34,
     borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  recTimingLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#232428',
-  },
-  recTimingHelp: {
-    fontSize: 11,
-    color: '#6E6F73',
-    marginTop: 2,
-  },
-  recTimingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E4E5E9',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    borderColor: colors.border,
   },
-  recTimingValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0E6B2C',
+  timeText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  recSwitchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  dim: { opacity: 0.5 },
+  footer: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  primary: {
+    height: 60,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
     alignItems: 'center',
-    paddingVertical: 10,
-  },
-  recSwitchLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#232428',
-  },
-  recSwitchDesc: {
-    fontSize: 11,
-    color: '#6E6F73',
-    marginTop: 2,
-  },
-  recSaveBtn: {
-    flexDirection: 'row',
-    backgroundColor: '#0E6B2C',
-    borderRadius: 14,
-    height: 46,
     justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 12,
-    elevation: 2,
-    shadowColor: '#0E6B2C',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
   },
-  recSaveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  primaryText: { fontSize: 19, fontWeight: '700', color: colors.white },
 });

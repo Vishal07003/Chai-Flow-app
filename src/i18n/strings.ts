@@ -68,6 +68,15 @@ const en = {
   'lang.title': 'Choose language',
   'lang.changed': 'Language changed',
 
+  // Settings
+  'set.automation': 'Daily orders',
+  'set.automationHint': "Regular customers' orders are created automatically every day.",
+  'set.genTime': 'Create orders at',
+  'set.ownerReminder': 'Remind me at',
+  'set.partnerReminder': 'Remind delivery partners at',
+  'set.saved': 'Settings saved',
+  'set.orderBefore': 'Reminders must be after the order time.',
+
   // Delivery partners
   'partner.count': '{n} partners',
   'partner.add': 'Add partner',
@@ -253,6 +262,9 @@ const en = {
   'profile.emergency': 'Emergency phone',
   'profile.area': 'Area',
   'profile.save': 'Save',
+  'profile.business': 'Business name',
+  'profile.email': 'Email',
+  'profile.phoneLogin': 'Your login number (cannot be changed here)',
   'profile.saved': 'Details saved',
   'profile.logout': 'Log out',
   'common.cancel': 'Cancel',
@@ -338,6 +350,14 @@ const hi: Partial<Record<StringKey, string>> = {
 
   'lang.title': 'भाषा चुनें',
   'lang.changed': 'भाषा बदल गई',
+
+  'set.automation': 'रोज़ के ऑर्डर',
+  'set.automationHint': 'नियमित ग्राहकों के ऑर्डर रोज़ अपने आप बनते हैं।',
+  'set.genTime': 'ऑर्डर बनने का समय',
+  'set.ownerReminder': 'मुझे याद दिलाएँ',
+  'set.partnerReminder': 'डिलीवरी वालों को याद दिलाएँ',
+  'set.saved': 'सेटिंग्स सेव हो गईं',
+  'set.orderBefore': 'याद दिलाने का समय ऑर्डर बनने के बाद होना चाहिए।',
 
   'partner.count': '{n} डिलीवरी वाले',
   'partner.add': 'डिलीवरी वाला जोड़ें',
@@ -518,6 +538,9 @@ const hi: Partial<Record<StringKey, string>> = {
   'profile.emergency': 'इमरजेंसी फ़ोन',
   'profile.area': 'इलाका',
   'profile.save': 'सेव करें',
+  'profile.business': 'कारोबार का नाम',
+  'profile.email': 'ईमेल',
+  'profile.phoneLogin': 'आपका लॉग इन नंबर (यहाँ नहीं बदल सकते)',
   'profile.saved': 'जानकारी सेव हो गई',
   'profile.logout': 'लॉग आउट',
   'common.cancel': 'रद्द करें',
