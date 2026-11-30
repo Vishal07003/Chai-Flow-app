@@ -105,12 +105,8 @@ android {
                 storePassword CHAIFLOW_RELEASE_STORE_PASSWORD
                 keyAlias CHAIFLOW_RELEASE_KEY_ALIAS
                 keyPassword CHAIFLOW_RELEASE_KEY_PASSWORD
-            } else {
-                storeFile file('debug.keystore')
-                storePassword 'android'
-                keyAlias 'androiddebugkey'
-                keyPassword 'android'
             }
+            // No fallback to the debug key: a release without signing settings must fail, not ship wrongly signed.
         }
     }
     buildTypes {
