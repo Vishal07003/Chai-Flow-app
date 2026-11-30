@@ -68,6 +68,22 @@ const en = {
   'lang.title': 'Choose language',
   'lang.changed': 'Language changed',
 
+  // Reports
+  'rep.thisWeek': 'This week',
+  'rep.thisMonth': 'This month',
+  'rep.lastMonth': 'Last month',
+  'rep.sold': 'Sold',
+  'rep.collected': 'Collected',
+  'rep.due': 'Due',
+  'rep.overdue': '{amount} overdue',
+  'rep.profit': 'Profit',
+  'rep.noProfit': 'Add cost prices to products to see profit.',
+  'rep.topProducts': 'Best selling',
+  'rep.units': '{n} sold',
+  'rep.sharePdf': 'Share PDF',
+  'rep.shareExcel': 'Share Excel',
+  'rep.none': 'No sales in this period',
+
   // Notifications
   'notif.markAll': 'Mark all read',
   'notif.clearAll': 'Clear all',
@@ -432,6 +448,21 @@ const hi: Partial<Record<StringKey, string>> = {
 
   'lang.title': 'भाषा चुनें',
   'lang.changed': 'भाषा बदल गई',
+
+  'rep.thisWeek': 'इस हफ़्ते',
+  'rep.thisMonth': 'इस महीने',
+  'rep.lastMonth': 'पिछले महीने',
+  'rep.sold': 'बिक्री',
+  'rep.collected': 'मिला पैसा',
+  'rep.due': 'बाकी',
+  'rep.overdue': '{amount} देर से',
+  'rep.profit': 'मुनाफ़ा',
+  'rep.noProfit': 'मुनाफ़ा देखने के लिए सामान में खरीद का दाम डालें।',
+  'rep.topProducts': 'सबसे ज़्यादा बिका',
+  'rep.units': '{n} बिके',
+  'rep.sharePdf': 'PDF भेजें',
+  'rep.shareExcel': 'Excel भेजें',
+  'rep.none': 'इस समय में कोई बिक्री नहीं',
 
   'notif.markAll': 'सब पढ़ लिया',
   'notif.clearAll': 'सब हटाएँ',
