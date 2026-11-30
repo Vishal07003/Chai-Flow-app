@@ -19,7 +19,6 @@ interface AddProductsPopupProps {
   selectedProductIds: string[];
   onClose: () => void;
   onConfirm: (selectedIds: string[]) => void;
-  onCreateNewProduct?: () => void;
 }
 
 export default function AddProductsPopup({
@@ -28,7 +27,6 @@ export default function AddProductsPopup({
   selectedProductIds,
   onClose,
   onConfirm,
-  onCreateNewProduct,
 }: AddProductsPopupProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tempSelected, setTempSelected] = useState<string[]>([]);

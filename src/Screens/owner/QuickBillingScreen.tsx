@@ -18,7 +18,7 @@ import { useApp } from '../../context/AppContext';
 import billingService, { BillingCustomer } from '../../services/billing.service';
 import orderService from '../../services/order.service';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
-import draftService, { DraftInvoice } from '../../services/draft.service';
+import draftService from '../../services/draft.service';
 import { CustomDialog, ConfirmDialog, DeliveryPartnerDropdown, AppDatePicker, AppTimePicker, DeliverySlotEditor, calculateConsolidatedSummary, type DeliverySlot } from '../../components/common';
 import { AddCustomerModal, type AddCustomerFormData } from '../../components/customer';
 import productService, { BackendProduct } from '../../services/product.service';
@@ -51,14 +51,13 @@ const DEFAULT_TEA_IMAGE =
 
 export default function QuickBillingScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { products, addProduct, refreshBackendData } = useApp();
+  const { products, refreshBackendData } = useApp();
 
   const isOrderMode = route?.params?.mode === 'order';
   const routeCustomer = route?.params?.customer;
   const initialCustomerId = route?.params?.customerId;
   const prefilledItems = route?.params?.prefilledItems;
   const routeDraftId = route?.params?.draftId;
-  const isFromTab = Boolean(route?.params?.fromTab);
 
   // Handle Back Navigation cleanly:
   // If the navigation stack can go back, return to previous screen.
@@ -72,10 +71,8 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   };
 
   // Draft Edit State
-  const [editingDraft, setEditingDraft] = useState<DraftInvoice | null>(null);
   const [loadingDraftDetail, setLoadingDraftDetail] = useState<boolean>(false);
   const [dueDate, setDueDate] = useState<string>('');
-  const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [draftNotes, setDraftNotes] = useState<string>('');
   const [customUnitPrices, setCustomUnitPrices] = useState<{ [productId: string]: string }>({});
 
@@ -126,10 +123,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   const [orderNotes, setOrderNotes] = useState<string>('');
   const [deliveryDate, setDeliveryDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [deliveryTime, setDeliveryTime] = useState<string>(getInitialCurrentTime24());
-  const [showOrderDatePicker, setShowOrderDatePicker] = useState<boolean>(false);
-  const [showOrderTimePicker, setShowOrderTimePicker] = useState<boolean>(false);
   const [partners, setPartners] = useState<DeliveryPartnerProfile[]>([]);
-  const [loadingPartners, setLoadingPartners] = useState<boolean>(false);
 
   // --- MULTI-SLOT DELIVERY STATE (Shared DeliverySlotEditor) ---
   const [multiSlots, setMultiSlots] = useState<DeliverySlot[]>([]);
@@ -143,11 +137,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   }, []);
   // ----------------------------------------------------
 
-  // Payment Options: Status (Full, Partial, Unpaid), Method (Cash only)
-  const [paymentStatus, setPaymentStatus] = useState<'FULL' | 'PARTIAL' | 'UNPAID'>('FULL');
-  const paymentMethod: 'cash' = 'cash';
   const [discount, setDiscount] = useState<string>('');
-  const [receivedAmount, setReceivedAmount] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Toast
@@ -277,7 +267,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
 
   // Fetch delivery partners when in order mode or billing mode (optional delivery partner for quick billing drafts)
   useEffect(() => {
-    setLoadingPartners(true);
     deliveryService
       .getDeliveryPartners()
       .then(res => {
@@ -286,9 +275,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       .catch(err => {
         console.log('Error fetching delivery partners:', err);
         setPartners([]);
-      })
-      .finally(() => {
-        setLoadingPartners(false);
       });
   }, []);
 
@@ -303,7 +289,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       .getDraftDetail(routeDraftId)
       .then(draft => {
         if (!isMounted) return;
-        setEditingDraft(draft);
 
         // Populate customer
         if (draft.customer) {
@@ -451,29 +436,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     }
   }, [routeCustomer, initialCustomerId, prefilledItems, products]);
 
-  // Auto-fill receivedAmount based on paymentStatus and grandTotal
-  useEffect(() => {
-    if (paymentStatus === 'FULL') {
-      setReceivedAmount(grandTotal > 0 ? String(grandTotal) : '0');
-    } else if (paymentStatus === 'UNPAID') {
-      setReceivedAmount('0');
-    }
-  }, [grandTotal, paymentStatus]);
-
-  const handleSelectPaymentStatus = (status: 'FULL' | 'PARTIAL' | 'UNPAID') => {
-    setPaymentStatus(status);
-    if (status === 'FULL') {
-      setReceivedAmount(grandTotal > 0 ? String(grandTotal) : '0');
-    } else if (status === 'UNPAID') {
-      setReceivedAmount('0');
-    } else if (status === 'PARTIAL') {
-      // If was full or 0, clear or prompt partial input
-      if (receivedAmount === String(grandTotal) || receivedAmount === '0') {
-        setReceivedAmount('');
-      }
-    }
-  };
-
   const handleDiscountChange = (text: string) => {
     const cleanText = text.replace(/[^0-9.]/g, '');
     const numVal = parseFloat(cleanText) || 0;
@@ -481,27 +443,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
       setDiscount(String(subtotal));
     } else {
       setDiscount(cleanText);
-    }
-  };
-
-  // Synchronize payment status when Owner manually edits received amount
-  const handleReceivedAmountChange = (text: string) => {
-    // Sanitize non-numeric characters (allow decimal if needed, but integers preferred)
-    const cleanText = text.replace(/[^0-9.]/g, '');
-    setReceivedAmount(cleanText);
-
-    if (cleanText === '') {
-      setPaymentStatus('PARTIAL');
-      return;
-    }
-
-    const numericVal = parseFloat(cleanText);
-    if (isNaN(numericVal) || numericVal <= 0) {
-      setPaymentStatus('UNPAID');
-    } else if (numericVal >= grandTotal && grandTotal > 0) {
-      setPaymentStatus('FULL');
-    } else {
-      setPaymentStatus('PARTIAL');
     }
   };
 
@@ -568,8 +509,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
     setCustomUnitPrices({});
     setAddedOrder([]);
     setSelectedCustomer(null);
-    setReceivedAmount('0');
-    setPaymentStatus('FULL');
     setDeliveryAddress('');
     setSelectedPartnerId(null);
     setOrderNotes('');
@@ -843,6 +782,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         customer_name: selectedCustomer.name,
         customer_phone: selectedCustomer.phone || '',
         notes: cleanNotes,
+        due_date: cleanDueDate,
         discount_amount: discountAmount,
         items: itemsPayload,
       });

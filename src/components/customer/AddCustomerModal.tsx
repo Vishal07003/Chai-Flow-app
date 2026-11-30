@@ -10,7 +10,6 @@ import {
   Keyboard,
   ActivityIndicator,
   Dimensions,
-  BackHandler,
 } from 'react-native';
 import { Text, TextInput } from '../common/AppText';
 import Icon from '../common/Icon';
@@ -73,7 +72,7 @@ export default function AddCustomerModal({
     }
   }, [visible, initialData]);
 
-  // Keyboard and Android back listener
+  // Keyboard listener. Android back is handled by the Modal's onRequestClose.
   useEffect(() => {
     if (!visible) return;
 
@@ -91,26 +90,11 @@ export default function AddCustomerModal({
       },
     );
 
-    // Hardware Back Handler on Android:
-    // If keyboard is open, dismissing keyboard is handled by OS.
-    // If keyboard is closed, pressing back closes modal.
-    const backAction = () => {
-      if (isKeyboardVisible) {
-        Keyboard.dismiss();
-        return true;
-      }
-      handleClose();
-      return true;
-    };
-
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-
     return () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
-      backHandler.remove();
     };
-  }, [visible, isKeyboardVisible]);
+  }, [visible]);
 
   const resetForm = () => {
     setName('');

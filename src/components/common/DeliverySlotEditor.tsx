@@ -102,7 +102,6 @@ interface DeliverySlotEditorProps {
   onChangeDiscountRupees?: (val: string) => void;
   showConsolidatedSummary?: boolean;
   showDiscountInput?: boolean;
-  onCreateNewProduct?: () => void;
 }
 
 export default function DeliverySlotEditor({
@@ -114,7 +113,6 @@ export default function DeliverySlotEditor({
   onChangeDiscountRupees,
   showConsolidatedSummary = true,
   showDiscountInput = true,
-  onCreateNewProduct,
 }: DeliverySlotEditorProps) {
   const [activeSlotIdForPopup, setActiveSlotIdForPopup] = useState<string | null>(null);
   const [showProductsPopup, setShowProductsPopup] = useState<boolean>(false);
@@ -427,7 +425,6 @@ export default function DeliverySlotEditor({
           setActiveSlotIdForPopup(null);
         }}
         onConfirm={handleProductsConfirmed}
-        onCreateNewProduct={onCreateNewProduct}
       />
 
       {/* Delete Slot Confirmation */}

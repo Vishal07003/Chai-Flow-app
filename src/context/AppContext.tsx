@@ -537,11 +537,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
                 setIsAuthenticated(false);
                 return;
               }
-              const phone = currentUser?.profile?.phone || userMobile;
-              const formattedPhone = phone?.startsWith('+91') ? phone : `+91 ${phone}`;
+              // Only runs at boot, so read the saved number directly: the userMobile state is still empty here
+              const phone = currentUser?.profile?.phone || parsed?.userMobile;
 
               setUserRole(appRole);
-              setUserMobile(formattedPhone);
+              if (phone) setUserMobile(phone.startsWith('+91') ? phone : `+91 ${phone}`);
               setIsAuthenticated(true);
 
               // Dynamically fetch live data from Django Backend
@@ -602,7 +602,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     };
     loadPersistedData();
-  }, []);
+  }, [refreshBackendData]);
 
   // 2. Persist data to AsyncStorage on state updates
   useEffect(() => {

@@ -184,7 +184,7 @@ export const locationTrackingService = {
       await this.flushBufferedPings(deliveryId);
       const res = await deliveryService.sendLocationPings(deliveryId, ping);
       return res.success;
-    } catch (networkErr) {
+    } catch {
       console.log('Network unreachable. Buffering location update locally for offline sync.');
       await this.bufferLocation(deliveryId, ping);
       return false;

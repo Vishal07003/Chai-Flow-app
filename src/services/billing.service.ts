@@ -151,6 +151,7 @@ export interface CreateInvoicePayload {
   customer_name?: string;
   customer_phone?: string;
   notes?: string;
+  due_date?: string | null;
   discount_amount?: number | string;
   items: Array<{
     product_id?: number | null;
