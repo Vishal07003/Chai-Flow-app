@@ -120,7 +120,7 @@ export default function DeliveryPartnerDropdown({
         location: 'Assigned to Fleet',
         avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(
           trimmedName,
-        )}&background=8C331A&color=FFF`,
+        )}&background=0E6B2C&color=FFF`,
       });
 
       // Refresh partner list

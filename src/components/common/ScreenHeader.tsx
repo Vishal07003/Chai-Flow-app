@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text } from '../common/AppText';
 import Icon from '../common/Icon';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme';
+
+const LOGO = require('../../assets/images/basant-logo.png');
 
 interface ScreenHeaderProps {
   title?: string;
@@ -12,6 +14,8 @@ interface ScreenHeaderProps {
   showBack?: boolean;
   /** Hide the notification bell (e.g. on the notifications screen itself). */
   hideBell?: boolean;
+  /** Show the Basant Foods logo before the title (home tabs). */
+  showLogo?: boolean;
 }
 
 /**
@@ -23,6 +27,7 @@ export default function ScreenHeader({
   subtitle,
   showBack = false,
   hideBell = false,
+  showLogo = false,
 }: ScreenHeaderProps) {
   const navigation = useNavigation<any>();
   const { unreadNotificationsCount } = useApp();
@@ -61,7 +66,15 @@ export default function ScreenHeader({
   }
 
   return (
-    <View style={styles.large}>
+    <View style={[styles.large, showLogo && styles.centered]}>
+      {showLogo ? (
+        <Image
+          source={LOGO}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="Basant Foods"
+        />
+      ) : null}
       <View style={styles.flex}>
         <Text style={styles.largeTitle} numberOfLines={1}>
           {title}
@@ -83,6 +96,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: colors.white,
   },
+  centered: { alignItems: 'center' },
+  logo: { width: 61, height: 52, marginRight: 12 },
   largeTitle: {
     fontSize: 30,
     lineHeight: 36,

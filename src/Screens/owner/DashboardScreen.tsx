@@ -123,7 +123,11 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScreenHeader title={t('tab.today')} subtitle={dateLabel} />
+      <ScreenHeader
+        title={t('tab.today')}
+        subtitle={dateLabel}
+        showLogo
+      />
 
       {loading ? (
         <ActivityIndicator

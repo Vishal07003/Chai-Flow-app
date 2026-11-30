@@ -178,7 +178,7 @@ class LocationForegroundService : Service(), LocationListener {
             }
         )
 
-        val title = "Chai Flow — Delivery in Progress"
+        val title = "Basant Foods — Delivery in Progress"
         val text = if (deliveryId != null) {
             "Active GPS tracking for Delivery #$deliveryId"
         } else {

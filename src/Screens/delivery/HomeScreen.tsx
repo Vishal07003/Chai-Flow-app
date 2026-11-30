@@ -162,7 +162,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <DeliveryHeader title={t('tab.today')} subtitle={today} />
+      <DeliveryHeader title={t('tab.today')} subtitle={today} showLogo />
       <OfflineBanner />
 
       {loading ? (
