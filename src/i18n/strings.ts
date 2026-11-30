@@ -68,6 +68,15 @@ const en = {
   'lang.title': 'Choose language',
   'lang.changed': 'Language changed',
 
+  // Notifications
+  'notif.markAll': 'Mark all read',
+  'notif.clearAll': 'Clear all',
+  'notif.clearConfirm': 'Remove all notifications?',
+  'notif.none': 'No notifications',
+  'notif.justNow': 'Just now',
+  'notif.minAgo': '{n} min ago',
+  'notif.hrAgo': '{n} hr ago',
+
   // Bill detail
   'bill.title': 'Bill {n}',
   'bill.total': 'Bill total',
@@ -423,6 +432,14 @@ const hi: Partial<Record<StringKey, string>> = {
 
   'lang.title': 'भाषा चुनें',
   'lang.changed': 'भाषा बदल गई',
+
+  'notif.markAll': 'सब पढ़ लिया',
+  'notif.clearAll': 'सब हटाएँ',
+  'notif.clearConfirm': 'सारी सूचनाएँ हटाएँ?',
+  'notif.none': 'कोई सूचना नहीं',
+  'notif.justNow': 'अभी',
+  'notif.minAgo': '{n} मिनट पहले',
+  'notif.hrAgo': '{n} घंटे पहले',
 
   'bill.title': 'बिल {n}',
   'bill.total': 'बिल की रकम',

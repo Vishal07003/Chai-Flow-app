@@ -236,24 +236,15 @@ export interface AppContextType {
 
   /* Schedules */
   schedules: ScheduleItem[];
-  addSchedule: (schedule: Omit<ScheduleItem, 'id'>) => Promise<void> | void;
   completeSchedule: (scheduleId: string) => Promise<void> | void;
 
   /* Notifications & Cup Logs */
   notifications: NotificationItem[];
   unreadNotificationsCount: number;
-  addNotification: (
-    notification: Omit<NotificationItem, 'id' | 'time' | 'isRead'>,
-  ) => Promise<void> | void;
-  addCupRecord: (
-    customerName: string,
-    cupCount: number,
-    itemType: string,
-  ) => void;
+  refreshNotifications: () => Promise<void>;
   markAllNotificationsAsRead: () => Promise<void> | void;
   markNotificationAsRead: (id: string) => Promise<void> | void;
   deleteNotification: (id: string) => Promise<void> | void;
-  deleteSelectedNotifications: (ids: string[]) => void;
   clearAllNotifications: () => Promise<void> | void;
 
   /* Auth & User Profile & Role strictly determined by Backend */
@@ -441,7 +432,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (liveProducts && liveProducts.length > 0) setProducts(liveProducts);
       if (livePartners && livePartners.length > 0) setDeliveryBoys(livePartners);
       if (liveSchedules && liveSchedules.length > 0) setSchedules(liveSchedules);
-      if (Array.isArray(liveNotifications) && liveNotifications.length > 0) {
+      if (Array.isArray(liveNotifications)) {
         setNotifications(liveNotifications);
       }
 
@@ -923,30 +914,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
 
   /* Schedule Actions */
-  const addSchedule = async (newSch: Omit<ScheduleItem, 'id'>) => {
-    const item = await scheduleService.addSchedule(newSch);
-    setSchedules(prev => [...prev, item]);
-
-    // Send notification to Delivery Partner & system
-    addNotification({
-      title: '📅 New Delivery Route Assigned',
-      message: `New route "${newSch.title || newSch.customerName
-        }" assigned to ${newSch.deliveryBoy} for ${newSch.timeSlot}.`,
-      type: 'order',
-    });
-
-    // Log Activity
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#059669',
-        title: 'New Route Scheduled',
-        subtitle: `${newSch.customerName} assigned to ${newSch.deliveryBoy}`,
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
-  };
 
   const completeSchedule = async (scheduleId: string) => {
     await scheduleService.completeSchedule(scheduleId);
@@ -975,38 +942,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const unreadNotificationsCount = visibleNotifications.filter(n => !n.isRead).length;
 
-  const addNotification = async (
-    item: Omit<NotificationItem, 'id' | 'time' | 'isRead'>,
-  ) => {
-    const newNotif = await notificationService.addNotification(item);
-    setNotifications(prev => [newNotif, ...prev]);
-  };
 
-  const addCupRecord = (
-    customerName: string,
-    cupCount: number,
-    itemType: string,
-  ) => {
-    const partnerName = userProfile?.fullName || 'Delivery Partner';
 
-    // 1. Add notification for Admin
-    addNotification({
-      title: '📦 New Cups Logged',
-      message: `${partnerName} logged ${cupCount}x ${itemType} for ${customerName}`,
-      type: 'order',
-    });
-
-    // 2. Add Activity log for Admin dashboard
-    setActivities(prev => [
-      {
-        id: `act-${Date.now()}`,
-        color: '#10B981',
-        title: `Cups Logged (${cupCount}x ${itemType})`,
-        subtitle: `${customerName} via ${partnerName}`,
-        time: 'Just now',
-      },
-      ...prev,
-    ]);
+  const refreshNotifications = async () => {
+    setNotifications(await notificationService.getNotifications());
   };
 
   const markAllNotificationsAsRead = async () => {
@@ -1024,9 +963,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
-  const deleteSelectedNotifications = (ids: string[]) => {
-    setNotifications(prev => prev.filter(n => !ids.includes(n.id)));
-  };
 
   const clearAllNotifications = async () => {
     await notificationService.clearAll();
@@ -1058,12 +994,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
         notifications: visibleNotifications,
         unreadNotificationsCount,
-        addNotification,
-        addCupRecord,
+        refreshNotifications,
         markAllNotificationsAsRead,
         markNotificationAsRead,
         deleteNotification,
-        deleteSelectedNotifications,
         clearAllNotifications,
 
         products,
@@ -1086,7 +1020,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         inTransitOrdersCount,
 
         schedules,
-        addSchedule,
         completeSchedule,
 
         /* Auth & User Profile & Role strictly determined by Backend */
