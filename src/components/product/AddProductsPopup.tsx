@@ -5,11 +5,10 @@ import {
   TouchableOpacity,
   Modal,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Text, TextInput } from '../common/AppText';
 import Icon from '../common/Icon';
+import KeyboardView from '../common/KeyboardView';
 import { colors, radius, shadows } from '../../theme';
 import { BackendProduct } from '../../services/product.service';
 
@@ -66,10 +65,8 @@ export default function AddProductsPopup({
   return (
 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
-      >
+      <KeyboardView>
+      <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
           {/* Header */}
           <View style={styles.headerRow}>
@@ -152,7 +149,8 @@ export default function AddProductsPopup({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
+      </KeyboardView>
     </Modal>
   );
 }

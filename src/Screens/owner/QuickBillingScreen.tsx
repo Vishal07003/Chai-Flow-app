@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -6,13 +6,13 @@ import {
   Image,
   Modal,
   FlatList,
+  ScrollView,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Text, TextInput } from '../../components/common/AppText';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../../components/common/Icon';
+import KeyboardView from '../../components/common/KeyboardView';
 import Toast from 'react-native-toast-message';
 import { useApp } from '../../context/AppContext';
 import billingService, { BillingCustomer } from '../../services/billing.service';
@@ -50,7 +50,6 @@ const DEFAULT_TEA_IMAGE =
   'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=300&auto=format&fit=crop';
 
 export default function QuickBillingScreen({ route, navigation }: any) {
-  const insets = useSafeAreaInsets();
   const { products, refreshBackendData } = useApp();
 
   const isOrderMode = route?.params?.mode === 'order';
@@ -85,7 +84,6 @@ export default function QuickBillingScreen({ route, navigation }: any) {
   const [addedOrder, setAddedOrder] = useState<string[]>([]);
 
   // Scroll ref for keyboard awareness
-  const scrollRef = useRef<any>(null);
 
   // Customer State (Optional selection in billing mode, required in order mode)
   const [selectedCustomer, setSelectedCustomer] = useState<BillingCustomer | null>(null);
@@ -958,15 +956,10 @@ export default function QuickBillingScreen({ route, navigation }: any) {
           <Text style={styles.loadingDraftText}>Loading draft details...</Text>
         </View>
       ) : (
-        <KeyboardAwareScrollView
-          ref={scrollRef}
+        <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          enableOnAndroid={true}
-          enableAutomaticScroll={true}
-          extraScrollHeight={Platform.OS === 'android' ? 140 : 100}
-          extraHeight={Platform.OS === 'android' ? 140 : 100}
-          keyboardOpeningTime={0}
           keyboardShouldPersistTaps="handled"
         >
         {/* CUSTOMER SELECTION BAR */}
@@ -1557,11 +1550,11 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             </View>
           )}
         </View>
-      </KeyboardAwareScrollView>
+      </ScrollView>
       )}
 
       {/* BOTTOM ACTION BUTTON: SAVE BILL OR CREATE ORDER */}
-      <View style={[styles.fixedBottomDock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={styles.fixedBottomDock}>
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.saveBillBtn, (lineItems.length === 0 || isSaving) && styles.saveBillBtnDisabled]}
@@ -1595,6 +1588,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
         animationType="slide"
         onRequestClose={() => setShowCustomerModal(false)}
       >
+        <KeyboardView>
         <View style={styles.modalOverlay}>
           <View style={styles.customerModalCard}>
             <View style={styles.modalHeader}>
@@ -1628,6 +1622,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             ) : (
               <FlatList
                 data={customersList}
+                keyboardShouldPersistTaps="handled"
                 keyExtractor={item => String(item.id)}
                 renderItem={({ item }) => (
                   <TouchableOpacity
@@ -1657,6 +1652,7 @@ export default function QuickBillingScreen({ route, navigation }: any) {
             )}
           </View>
         </View>
+        </KeyboardView>
       </Modal>
 
       {/* UNIFIED MODAL: CREATE CUSTOMER */}
@@ -1767,9 +1763,10 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
 
+  scroll: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 130,
+    paddingBottom: 24,
   },
 
   customerCard: {
@@ -2570,10 +2567,6 @@ const styles = StyleSheet.create({
   },
 
   fixedBottomDock: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingVertical: 12,

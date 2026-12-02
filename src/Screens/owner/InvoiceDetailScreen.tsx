@@ -424,6 +424,7 @@ export default function InvoiceDetailScreen({ route, navigation }: any) {
       </ScrollView>
 
       <Sheet
+        scroll
         visible={payOpen}
         title={t('pay.title')}
         onClose={() => !busy && setPayOpen(false)}

@@ -6,12 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Keyboard,
 } from 'react-native';
 import { Text, TextInput } from './AppText';
 import Icon from './Icon';
+import KeyboardView from './KeyboardView';
 import deliveryService, { DeliveryPartnerProfile } from '../../services/delivery.service';
 import { useApp } from '../../context/AppContext';
 import { validation } from '../../utils/validation';
@@ -221,6 +220,7 @@ export default function DeliveryPartnerDropdown({
         animationType="fade"
         onRequestClose={() => setModalVisible(false)}
       >
+        <KeyboardView>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             {/* Modal Header */}
@@ -366,6 +366,7 @@ export default function DeliveryPartnerDropdown({
             </ScrollView>
           </View>
         </View>
+        </KeyboardView>
       </Modal>
 
       {/* Embedded Add Delivery Partner Form Modal */}
@@ -375,11 +376,13 @@ export default function DeliveryPartnerDropdown({
         animationType="slide"
         onRequestClose={() => setAddModalVisible(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.addPartnerCard}>
+        <KeyboardView>
+        <View style={styles.modalOverlay}>
+          <ScrollView
+            style={styles.addPartnerCard}
+            contentContainerStyle={styles.addPartnerContent}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.modalHeaderRow}>
               <View>
                 <Text style={styles.modalTitle}>Add Delivery Partner</Text>
@@ -459,8 +462,9 @@ export default function DeliveryPartnerDropdown({
                 </>
               )}
             </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
+          </ScrollView>
+        </View>
+        </KeyboardView>
       </Modal>
     </View>
   );
@@ -675,10 +679,11 @@ const styles = StyleSheet.create({
     color: '#95969A',
     marginTop: 2,
   },
+  addPartnerContent: { padding: 16 },
   addPartnerCard: {
+    flexGrow: 0,
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 16,
     elevation: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },

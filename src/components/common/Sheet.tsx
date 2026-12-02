@@ -3,9 +3,11 @@ import {
   Modal,
   View,
   Pressable,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 import { Text } from './AppText';
+import KeyboardView from './KeyboardView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 
@@ -15,12 +17,15 @@ export default function Sheet({
   title,
   accessory,
   onClose,
+  scroll = false,
   children,
 }: {
   visible: boolean;
   title: string;
   accessory?: React.ReactNode;
   onClose: () => void;
+  /** Set for forms, so every field stays reachable above the keyboard. Not for lists. */
+  scroll?: boolean;
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -31,6 +36,7 @@ export default function Sheet({
       animationType="slide"
       onRequestClose={onClose}
     >
+      <KeyboardView>
       <View style={styles.root}>
         <Pressable
           style={styles.backdrop}
@@ -45,9 +51,19 @@ export default function Sheet({
             <Text style={styles.title}>{title}</Text>
             {accessory}
           </View>
-          {children}
+          {scroll ? (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
         </View>
       </View>
+      </KeyboardView>
     </Modal>
   );
 }

@@ -6,8 +6,6 @@ import {
   StyleSheet,
   StatusBar,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
   Vibration,
 } from 'react-native';
 import { Text, TextInput } from '../../components/common/AppText';
@@ -76,10 +74,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   return (
     <SafeAreaView style={s.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-      <KeyboardAvoidingView
-        style={s.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={s.flex}>
         <ScrollView
           contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
@@ -150,7 +145,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
             )}
           </TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

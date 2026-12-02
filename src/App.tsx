@@ -15,6 +15,7 @@ import { AppProvider } from './context/AppContext';
 import notificationService from './services/notification.service';
 import { toastConfig } from './components/common/ToastConfig';
 import { LanguageProvider } from './i18n/LanguageContext';
+import KeyboardView from './components/common/KeyboardView';
 import { DialogHost } from './components/common/Dialog';
 
 export default function App() {
@@ -42,9 +43,11 @@ export default function App() {
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
         <LanguageProvider>
           <AppProvider>
-            <NavigationContainer ref={navigationRef}>
-              <RootNavigator />
-            </NavigationContainer>
+            <KeyboardView>
+              <NavigationContainer ref={navigationRef}>
+                <RootNavigator />
+              </NavigationContainer>
+            </KeyboardView>
           </AppProvider>
           <DialogHost />
         </LanguageProvider>

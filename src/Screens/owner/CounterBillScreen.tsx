@@ -240,6 +240,7 @@ export default function CounterBillScreen({ navigation, route }: any) {
 
       {/* Customer: search, or add a new one without leaving the bill */}
       <Sheet
+        scroll={!!newCustomer}
         visible={customerSheet}
         title={t('cb.pickCustomer')}
         onClose={() => setCustomerSheet(false)}
@@ -326,6 +327,7 @@ export default function CounterBillScreen({ navigation, route }: any) {
 
       {/* Payment */}
       <Sheet
+        scroll
         visible={payOpen}
         title={t('cb.payTitle')}
         onClose={() => !saving && setPayOpen(false)}

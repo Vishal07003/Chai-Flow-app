@@ -5,15 +5,14 @@ import {
   Modal,
   TouchableOpacity,
   ActivityIndicator,
-  Keyboard,
   Platform,
   FlatList,
   useWindowDimensions,
   ScrollView,
-  BackHandler,
 } from 'react-native';
 import { Text, TextInput } from '../common/AppText';
 import Icon from '../common/Icon';
+import KeyboardView from '../common/KeyboardView';
 import AppToast from '../../utils/toast';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { productService, BackendProduct } from '../../services/product.service';
@@ -79,8 +78,6 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
   const [editReason, setEditReason] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
-  // Keyboard height state for adaptive bottom sheet positioning
-  const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
   const scrollViewRef = useRef<ScrollView>(null);
   const { height: windowHeight } = useWindowDimensions();
 
@@ -93,41 +90,6 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
   const [loadingProducts, setLoadingProducts] = useState<boolean>(false);
   const [productSearch, setProductSearch] = useState<string>('');
 
-  // Track keyboard show/hide events to adapt bottom sheet height & position
-  useEffect(() => {
-    if (!visible) return;
-
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      e => {
-        setKeyboardHeight(e.endCoordinates.height);
-      }
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardHeight(0);
-      }
-    );
-
-    // Hardware back press handler on Android
-    const backAction = () => {
-      if (keyboardHeight > 0) {
-        Keyboard.dismiss();
-        return true;
-      }
-      onClose();
-      return true;
-    };
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      backHandler.remove();
-    };
-  }, [visible, keyboardHeight, onClose]);
-
   useEffect(() => {
     if (visible) {
       setItems(initialItems.map(it => ({ ...it })));
@@ -137,7 +99,6 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
       setIsSaving(false);
       setDeleteIndex(null);
       setShowAddProductModal(false);
-      setKeyboardHeight(0);
     }
   }, [visible, initialItems, initialDiscount, initialNotes]);
 
@@ -339,11 +300,8 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
 
   const itemToDelete = deleteIndex !== null ? items[deleteIndex] : null;
 
-  // Compute dynamic max height based on available screen space
-  const isKeyboardOpen = keyboardHeight > 0;
-  const modalMaxHeight = isKeyboardOpen
-    ? Math.max(windowHeight - keyboardHeight - 16, 260)
-    : Math.min(windowHeight * 0.90, 720);
+  // Upper limit only: the sheet shrinks further when the keyboard is open
+  const modalMaxHeight = Math.min(windowHeight * 0.9, 720);
 
   // Helper to scroll smoothly to focused input
   const scrollToInput = (yOffset: number) => {
@@ -360,15 +318,8 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
       onRequestClose={onClose}
       statusBarTranslucent={false}
     >
-      <View
-        style={[
-          styles.modalOverlay,
-          Platform.OS === 'android' && isKeyboardOpen && {
-            paddingBottom: keyboardHeight,
-            justifyContent: 'flex-end',
-          },
-        ]}
-      >
+      <KeyboardView>
+      <View style={styles.modalOverlay}>
         <View
           style={[
             styles.modalContainer,
@@ -654,6 +605,7 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
           animationType="fade"
           onRequestClose={() => setShowAddProductModal(false)}
         >
+          <KeyboardView>
           <View style={styles.pickerOverlay}>
             <View style={styles.pickerContainer}>
               <View style={styles.pickerHeader}>
@@ -726,8 +678,10 @@ export const BillReviewModal: React.FC<BillReviewModalProps> = ({
               </TouchableOpacity>
             </View>
           </View>
+          </KeyboardView>
         </Modal>
       </View>
+      </KeyboardView>
     </Modal>
   );
 };
@@ -737,8 +691,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
+    paddingTop: 48, // stay below the status bar when the keyboard is open
   },
   modalContainer: {
+    flexShrink: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

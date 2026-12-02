@@ -205,6 +205,7 @@ export default function DeliveryScreen() {
       </TouchableOpacity>
 
       <Sheet
+        scroll
         visible={editing !== null}
         title={existing ? t('partner.edit') : t('partner.add')}
         onClose={() => !saving && setEditing(null)}

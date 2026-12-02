@@ -1,8 +1,7 @@
 import { Platform } from 'react-native';
 
-// Production PythonAnywhere Backend URL (HTTPS)
-// Replace with the actual deployed domain, e.g. https://<yourname>.pythonanywhere.com/api/v1
-export const PRODUCTION_API_URL = 'https://chaiflow.pythonanywhere.com/api/v1';
+// Production backend URL (HTTPS). No trailing slash: callers append '/endpoint/'.
+export const PRODUCTION_API_URL = 'https://pos.nerdtech.in/api/v1';
 
 // Development Localhost URLs for emulators / direct dev servers
 export const DEVELOPMENT_API_URL = Platform.select({

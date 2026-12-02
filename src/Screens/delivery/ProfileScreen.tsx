@@ -178,6 +178,7 @@ export default function ProfileScreen() {
       />
 
       <Sheet
+        scroll
         visible={editOpen}
         title={t('profile.edit')}
         onClose={() => setEditOpen(false)}

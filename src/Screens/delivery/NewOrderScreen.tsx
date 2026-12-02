@@ -5,8 +5,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Text, TextInput } from '../../components/common/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -149,10 +147,7 @@ export default function NewOrderScreen({ navigation, route }: any) {
       <DeliveryHeader title={t('newOrder.title')} showBack hideBell />
 
       {!customer ? (
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <View style={styles.flex}>
           <View style={styles.headingRow}>
             <Text style={styles.heading}>{t('newOrder.pickCustomer')}</Text>
             <SpeakButton text={t('newOrder.help')} />
@@ -208,7 +203,7 @@ export default function NewOrderScreen({ navigation, route }: any) {
               </TouchableOpacity>
             )}
           />
-        </KeyboardAvoidingView>
+        </View>
       ) : (
         <>
           <View style={styles.selected}>

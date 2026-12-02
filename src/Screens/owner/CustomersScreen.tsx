@@ -240,6 +240,7 @@ export default function CustomersScreen() {
       </TouchableOpacity>
 
       <Sheet
+        scroll
         visible={addOpen}
         title={t('cust.add')}
         onClose={() => setAddOpen(false)}

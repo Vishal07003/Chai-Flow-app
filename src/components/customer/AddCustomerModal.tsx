@@ -4,15 +4,14 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Keyboard,
   ActivityIndicator,
-  Dimensions,
 } from 'react-native';
 import { Text, TextInput } from '../common/AppText';
 import Icon from '../common/Icon';
+import KeyboardView from '../common/KeyboardView';
 import { validation } from '../../utils/validation';
 
 export interface AddCustomerFormData {
@@ -150,8 +149,6 @@ export default function AddCustomerModal({
     }
   };
 
-  const windowHeight = Dimensions.get('window').height;
-
   return (
     <Modal
       visible={visible}
@@ -160,6 +157,7 @@ export default function AddCustomerModal({
       onRequestClose={handleClose}
       statusBarTranslucent={true}
     >
+      <KeyboardView>
       <View style={styles.modalOverlay}>
         {/* Backdrop tap dismisses keyboard first, or closes modal if keyboard is closed */}
         <TouchableOpacity
@@ -174,20 +172,8 @@ export default function AddCustomerModal({
           }}
         />
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[
-            styles.keyboardContainer,
-            isKeyboardVisible && styles.keyboardContainerLifted,
-          ]}
-          pointerEvents="box-none"
-        >
-          <View
-            style={[
-              styles.modalCard,
-              { maxHeight: isKeyboardVisible ? windowHeight * 0.75 : windowHeight * 0.85 },
-            ]}
-          >
+        <View style={styles.cardContainer} pointerEvents="box-none">
+          <View style={styles.modalCard}>
             {/* 1. FIXED HEADER */}
             <View style={styles.modalHeader}>
               <View style={styles.headerTitleRow}>
@@ -329,8 +315,9 @@ export default function AddCustomerModal({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
+      </KeyboardView>
     </Modal>
   );
 }
@@ -343,18 +330,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
   },
-  keyboardContainer: {
+  cardContainer: {
     width: '100%',
+    maxHeight: '85%',
     maxWidth: 400,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  keyboardContainerLifted: {
-    // When keyboard is visible, slightly shift upward for natural viewing angle
-    marginBottom: Platform.OS === 'android' ? 20 : 0,
-  },
   modalCard: {
     width: '100%',
+    flexShrink: 1,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
