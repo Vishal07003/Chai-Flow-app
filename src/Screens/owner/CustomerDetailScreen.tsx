@@ -46,6 +46,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [duesOpen, setDuesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Method>('cash');
@@ -129,6 +130,35 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
       });
       setPayOpen(false);
       AppToast.success(t('pay.saved', { amount: rupees(value), name }));
+      load();
+    } catch (err: any) {
+      AppToast.error('', err?.message || t('toast.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openDues = () => {
+    setAmount('');
+    setNote('');
+    setDuesOpen(true);
+  };
+
+  const saveDues = async () => {
+    const value = parseFloat(amount);
+    if (!value || value <= 0) {
+      AppToast.error('', t('pay.invalid'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await billingService.addPreviousDues(
+        Number(customerId),
+        value,
+        note.trim() || undefined,
+      );
+      setDuesOpen(false);
+      AppToast.success(t('dues.saved', { amount: rupees(value), name }));
       load();
     } catch (err: any) {
       AppToast.error('', err?.message || t('toast.failed'));
@@ -290,8 +320,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
             {
               icon: 'add',
               label: t('cust.newOrder'),
-              onPress: () =>
-                navigation.navigate('NewOrder', { customer }),
+              onPress: () => navigation.navigate('NewOrder', { customer }),
             },
           ].map(a => (
             <TouchableOpacity
@@ -325,6 +354,16 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
           ) : (
             <Icon name="chevron-forward" size={20} color={colors.textMuted} />
           )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.linkRow}
+          onPress={openDues}
+          accessibilityRole="button"
+        >
+          <Icon name="time-outline" size={22} color={colors.textPrimary} />
+          <Text style={styles.linkText}>{t('dues.add')}</Text>
+          <Icon name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
 
         {/* Bills */}
@@ -404,6 +443,7 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
 
       {/* Collect payment */}
       <Sheet
+        scroll
         visible={payOpen}
         title={t('pay.title')}
         onClose={() => !busy && setPayOpen(false)}
@@ -483,8 +523,56 @@ export default function CustomerDetailScreen({ route, navigation }: any) {
         </TouchableOpacity>
       </Sheet>
 
+      {/* Money owed from before the app, saved as a "Previous dues" bill */}
+      <Sheet
+        scroll
+        visible={duesOpen}
+        title={t('dues.add')}
+        onClose={() => !busy && setDuesOpen(false)}
+      >
+        <Text style={styles.fieldLabel}>{t('pay.amount')}</Text>
+        <View style={styles.amountField}>
+          <Text style={styles.rupee}>₹</Text>
+          <TextInput
+            style={styles.amountInput}
+            value={amount}
+            onChangeText={v => setAmount(v.replace(/[^0-9.]/g, ''))}
+            keyboardType="decimal-pad"
+            autoFocus
+            accessibilityLabel={t('pay.amount')}
+          />
+        </View>
+        <Text style={styles.hint}>{t('dues.help')}</Text>
+        <TextInput
+          style={[styles.input, styles.gapTop]}
+          value={note}
+          onChangeText={setNote}
+          placeholder={t('pay.note')}
+          placeholderTextColor={colors.textMuted}
+        />
+        <TouchableOpacity
+          style={[
+            styles.primary,
+            styles.gapTop,
+            (busy || entered <= 0) && styles.dim,
+          ]}
+          onPress={saveDues}
+          disabled={busy || entered <= 0}
+          accessibilityRole="button"
+        >
+          {busy ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.primaryText}>
+              {t('dues.save')} {entered > 0 ? rupees(entered) : ''}
+            </Text>
+          )}
+        </TouchableOpacity>
+      </Sheet>
+
       {/* Edit details (incl. the automatic Hindi name, which the owner can correct) */}
       <Sheet
+        scroll
         visible={editOpen}
         title={t('cust.edit')}
         onClose={() => !busy && setEditOpen(false)}

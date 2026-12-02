@@ -306,10 +306,27 @@ export const billingService = {
     address?: string;
     opening_balance?: number;
   }): Promise<BillingCustomer> {
-    return apiClient.post<BillingCustomer>('/billing/customers/', {
+    const customer = await apiClient.post<BillingCustomer>('/billing/customers/', {
       name: data.name,
       phone: data.phone || '',
       address: data.address || '',
+    });
+    if (data.opening_balance && data.opening_balance > 0) {
+      await billingService.addPreviousDues(customer.id, data.opening_balance);
+    }
+    return customer;
+  },
+
+  /**
+   * Record money the customer already owed before using the app, as a one-line bill.
+   * It then counts in what they owe, the statement and payment allocation like any bill.
+   * ponytail: it also counts in that day's sales; add a backend opening-balance field if that matters.
+   */
+  async addPreviousDues(customerId: number, amount: number, note?: string): Promise<BackendInvoice> {
+    return apiClient.post<BackendInvoice>('/billing/invoices/', {
+      customer_id: customerId,
+      items: [{ product_name: 'Previous dues', unit_price: amount, quantity: 1 }],
+      notes: note || 'Previous dues',
     });
   },
 

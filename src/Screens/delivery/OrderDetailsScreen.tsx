@@ -25,6 +25,7 @@ import ProductThumb from '../../components/common/ProductThumb';
 import deliveryService, {
   BackendDelivery,
 } from '../../services/delivery.service';
+import { productService, BackendProduct } from '../../services/product.service';
 import offlineDeliveryService, {
   DeliveryWithSync,
 } from '../../services/offlineDelivery.service';
@@ -62,6 +63,9 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [failOpen, setFailOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
+  // Products the customer asks for at the door, picked from the catalog inside the count sheet
+  const [catalog, setCatalog] = useState<BackendProduct[]>([]);
+  const [picking, setPicking] = useState(false);
 
   const load = useCallback(async () => {
     if (deliveryId == null) {
@@ -93,7 +97,12 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
         delivered: it.quantity || 1,
       })),
     );
+    setPicking(false);
     setDeliverOpen(true);
+    productService
+      .getProducts({ available: true })
+      .then(list => setCatalog(Array.isArray(list) ? list : []))
+      .catch(() => {}); // offline: no catalog, so the Add item button stays hidden
   }, [delivery, pick]);
 
   // Arriving from the Today list's "Delivered" button opens the count sheet straight away.
@@ -251,6 +260,23 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
     );
   };
 
+  const addExtra = (p: BackendProduct) => {
+    setLines(ls => [
+      ...ls,
+      {
+        product_id: Number(p.id),
+        name: pick(p.name, p.name_hi),
+        image: p.image_url,
+        ordered: 0,
+        delivered: 1,
+      },
+    ]);
+    setPicking(false);
+  };
+  const extraChoices = catalog.filter(
+    p => !lines.some(l => l.product_id === Number(p.id)),
+  );
+
   const setQty = (index: number, delta: number) =>
     setLines(ls =>
       ls.map((l, i) =>
@@ -379,52 +405,81 @@ export default function OrderDetailsScreen({ route, navigation }: any) {
       {/* How many were handed over */}
       <Sheet
         visible={deliverOpen}
-        title={t('deliver.title')}
+        title={picking ? t('deliver.pickItem') : t('deliver.title')}
         accessory={<SpeakButton text={t('deliver.help')} />}
-        onClose={() => setDeliverOpen(false)}
+        onClose={() => (picking ? setPicking(false) : setDeliverOpen(false))}
       >
-        <ScrollView style={styles.sheetList}>
-          {lines.map((l, i) => (
-            <View
-              key={l.product_id}
-              style={[styles.stepRow, i > 0 && styles.itemDivider]}
+        {picking ? (
+          <ScrollView style={styles.sheetList}>
+            {extraChoices.map((p, i) => (
+              <TouchableOpacity
+                key={p.id}
+                style={[styles.stepRow, i > 0 && styles.itemDivider]}
+                onPress={() => addExtra(p)}
+                accessibilityRole="button"
+              >
+                <ProductThumb uri={p.image_url} size={48} />
+                <Text style={styles.itemName}>{pick(p.name, p.name_hi)}</Text>
+                <Icon name="add-circle" size={30} color={colors.primary} />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        ) : (
+          <>
+            <ScrollView style={styles.sheetList}>
+              {lines.map((l, i) => (
+                <View
+                  key={l.product_id}
+                  style={[styles.stepRow, i > 0 && styles.itemDivider]}
+                >
+                  <ProductThumb uri={l.image} size={48} />
+                  <View style={styles.flex}>
+                    <Text style={styles.itemName}>{l.name}</Text>
+                    {l.delivered !== l.ordered ? (
+                      <Text style={styles.changed}>
+                        × {l.ordered} → × {l.delivered}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <TouchableOpacity
+                    style={styles.stepButton}
+                    onPress={() => setQty(i, -1)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${l.name} −1`}
+                  >
+                    <Icon name="remove" size={26} color={colors.textPrimary} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepValue}>{l.delivered}</Text>
+                  <TouchableOpacity
+                    style={styles.stepButton}
+                    onPress={() => setQty(i, 1)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${l.name} +1`}
+                  >
+                    <Icon name="add" size={26} color={colors.textPrimary} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+            {extraChoices.length > 0 ? (
+              <TouchableOpacity
+                style={[styles.outlineButton, styles.addItem]}
+                onPress={() => setPicking(true)}
+                accessibilityRole="button"
+              >
+                <Icon name="add" size={22} color={colors.primary} />
+                <Text style={styles.outlineText}>{t('deliver.addItem')}</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.primary, styles.sheetPrimary]}
+              onPress={confirmDelivered}
+              accessibilityRole="button"
             >
-              <ProductThumb uri={l.image} size={48} />
-              <View style={styles.flex}>
-                <Text style={styles.itemName}>{l.name}</Text>
-                {l.delivered !== l.ordered ? (
-                  <Text style={styles.changed}>
-                    × {l.ordered} → × {l.delivered}
-                  </Text>
-                ) : null}
-              </View>
-              <TouchableOpacity
-                style={styles.stepButton}
-                onPress={() => setQty(i, -1)}
-                accessibilityRole="button"
-                accessibilityLabel={`${l.name} −1`}
-              >
-                <Icon name="remove" size={26} color={colors.textPrimary} />
-              </TouchableOpacity>
-              <Text style={styles.stepValue}>{l.delivered}</Text>
-              <TouchableOpacity
-                style={styles.stepButton}
-                onPress={() => setQty(i, 1)}
-                accessibilityRole="button"
-                accessibilityLabel={`${l.name} +1`}
-              >
-                <Icon name="add" size={26} color={colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </ScrollView>
-        <TouchableOpacity
-          style={[styles.primary, styles.sheetPrimary]}
-          onPress={confirmDelivered}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryText}>{t('deliver.confirm')}</Text>
-        </TouchableOpacity>
+              <Text style={styles.primaryText}>{t('deliver.confirm')}</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </Sheet>
 
       {/* Why it couldn't be delivered: tap a picture, no typing */}
@@ -588,6 +643,13 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   sheetPrimary: { marginTop: 16 },
+  addItem: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   reasonRow: {
     flexDirection: 'row',
     alignItems: 'center',
